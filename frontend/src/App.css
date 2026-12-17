@@ -1,0 +1,50 @@
+:root {
+  color-scheme: light dark;
+  font-family: 'Segoe UI', system-ui, Avenir, Helvetica, Arial, sans-serif;
+}
+
+.nv-main {
+  max-width: 40rem;
+  margin: 12vh auto;
+  padding: 0 1.5rem;
+  text-align: center;
+}
+
+.nv-main h1 {
+  font-size: 2.75rem;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.25rem;
+}
+
+.nv-tag {
+  opacity: 0.75;
+  margin-top: 0;
+}
+
+.nv-status {
+  display: inline-block;
+  margin-top: 1.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid currentColor;
+  font-family: ui-monospace, 'Cascadia Mono', monospace;
+  font-size: 0.9rem;
+}
+
+.nv-status[data-state='ready'] {
+  color: #15803d;
+}
+
+.nv-status[data-state='backend-down'] {
+  color: #b91c1c;
+}
+
+.nv-status[data-state='checking'] {
+  color: #a16207;
+}
+
+.nv-phase {
+  margin-top: 2.5rem;
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
