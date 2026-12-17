@@ -33,23 +33,28 @@ async def test_seed_is_idempotent(db: AsyncSession):
     assert await validate_inventory(db) == []
 
 
-async def test_demo_safeguard_no_users(db: AsyncSession):
-    count = int((await db.execute(select(func.count()).select_from(User))).scalar_one())
-    assert count == 0, "Phase 2 must not create users unless explicitly requested"
+async def test_seed_never_touches_users_by_default(db: AsyncSession):
+    """Plain seed (no --demo-users) must not create or modify user rows."""
+    before = int((await db.execute(select(func.count()).select_from(User))).scalar_one())
+    result = await run_seed(session=db)
+    assert "users" not in result.created and "users" not in result.existing
+    after = int((await db.execute(select(func.count()).select_from(User))).scalar_one())
+    assert after == before
 
 
-async def test_demo_users_opt_in_creates_three(db: AsyncSession):
-    result = await run_seed(session=db, demo_users=True, demo_password="x")
+async def test_demo_users_opt_in_creates_three_with_argon2id(db: AsyncSession, demo_password: str):
+    result = await run_seed(session=db, demo_users=True, demo_password=demo_password)
     assert result.demo_users == 3
     count = int((await db.execute(select(func.count()).select_from(User))).scalar_one())
     assert count == 3
     users = (await db.execute(select(User))).scalars().all()
     for u in users:
-        assert u.password_hash.startswith("!"), "placeholder must never be a real hash"
-    # run_seed committed — delete the rows so the dev DB stays user-free
-    for u in users:
-        await db.delete(u)
-    await db.commit()
+        assert u.password_hash.startswith("$argon2id$"), "Phase 3 uses real Argon2id hashes"
+    # Idempotent: a second run must not duplicate the accounts.
+    again = await run_seed(session=db, demo_users=True, demo_password=demo_password)
+    assert again.demo_users == 3
+    count2 = int((await db.execute(select(func.count()).select_from(User))).scalar_one())
+    assert count2 == 3
 
 
 async def test_vlan_unique_per_site(db: AsyncSession):
