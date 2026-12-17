@@ -213,8 +213,16 @@ Design notes:
 - **Security sketch:** inter-department ACLs on HQ-SW1 SVIs (FIN ↔ ENG deny, servers
   allow 443/22 from IT only), DMZ reachable from internet via R1 ACLs, guest VLAN
   internet-only. Modelled as documentation + seed metadata in v1 (no firewall device table).
+  **Important:** a VLAN alone does *not* block traffic — VLANs segment at Layer 2, but
+  once inter-VLAN routing exists (HQ-SW1 SVIs), any host can reach any other VLAN unless
+  an ACL (or equivalent) denies it. Isolation here comes from the SVI ACLs, not from the
+  VLAN numbers; a VLAN with no routed path is isolated only because there is no path.
 
 ## 8. Monitoring requirements (what NetVision watches)
+
+All measurements below are **synthetic** — generated in-process by the application
+(no packets are captured, no device is polled); every UI surface and API payload labels
+them as such.
 
 | Layer | What is measured | Metric keys | Default interval |
 |---|---|---|---|
@@ -222,6 +230,11 @@ Design notes:
 | Path | Latency (ICMP-like RTT simulated), packet loss | `latency_ms`, `packet_loss_percent` | 30 s |
 | Interface | Throughput, utilisation, oper status | `bandwidth_in/out_mbps`, `util_percent`, `interface_oper_status` | 60 s |
 | Derived | Availability, health score | computed in FR-N7 | per request |
+
+**Bandwidth vs throughput:** `bandwidth_in/out_mbps` are *throughput* — the simulated
+bits actually flowing in the interval — not link capacity. Link capacity is the
+interface's `speed_mbps` (e.g. 1000 Mb/s uplink); utilisation % = throughput ÷ speed ×
+100. The naming keeps the metric keys conventional; the semantics are throughput.
 
 **Default alert thresholds (seeded rules, configurable in UI):**
 

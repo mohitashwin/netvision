@@ -276,16 +276,20 @@ Deliberately **not** created: `permissions` table (matrix is code + tests, ADR-0
 sufficient for all FR-N7 charts. Missing buckets simply have no row (charts show gaps,
 never fabricated zeros).
 
-**Volume estimate (seeded design, 30 s device interval, 60 s interface interval):**
+**Volume estimate — MEASURED against the actual Phase 2 schema (2026-12-17):** row sizes
+were taken with `pg_column_size` on one inserted device-level row and one interface-level
+row (insert → measure → `ROLLBACK`, dev DB left untouched): device row **88 B**, interface
+row **91 B**. Counts are the seeded inventory (27 devices, 50 interfaces).
 
-| Stream | Rows/day | 7-day raw (with indexes, ~2×) |
-|---|---|---|
-| Device samples: 24 devices × 2 880 | ~69 000 | — |
-| Interface samples: ~64 interfaces × 1 440 | ~92 000 | — |
-| **Total raw** | **~161 000** | **≈ 100–200 MB** |
-| Rollups (5-min × 90 d, ~25 series) | ~650/day | < 10 MB |
+| Stream | Rows/day | Heap 7-day raw | Notes |
+|---|---|---|---|
+| Device samples: 27 × 2 880 (30 s) | 77 760 | ~46 MB | 544 320 rows / 7 d |
+| Interface samples: 50 × 1 440 (60 s) | 72 000 | ~44 MB | 504 000 rows / 7 d |
+| **Total raw** | **149 760** | **~90 MB heap; ≈ 130–140 MB with indexes (~1.5×)** | |
+| Rollups (5-min × 90 d, ~25 series) | ~650/day | < 10 MB | aggregates only |
 
-Target: whole database **< 500 MB** after a 7-day seeded run (NFR-8 acceptance).
+Target: whole database **< 500 MB** after a 7-day seeded run (NFR-8 acceptance) — the
+measured estimate leaves ~3× headroom. Phase 5 re-checks the real number after backfill.
 
 ## 6. Alert deduplication mechanics (FR-N6)
 
@@ -300,6 +304,17 @@ CREATE UNIQUE INDEX uq_alert_open
   are bumped. 1 000 breaching samples ⇒ 1 open alert (REQUIREMENTS FR-N6 acceptance).
 - `scope_key` = `GLOBAL` | `TYPE:ROUTER` | `DEV:{device_id}` | `IF:{interface_id}` —
   stable string so the partial index works regardless of scope shape.
+
+**Telemetry ingestion dedup (implemented Phase 2, enforced by the database):**
+`UNIQUE (device_id, interface_id, ts) NULLS NOT DISTINCT` (PostgreSQL 17) rejects
+duplicates of *both* interface-level and device-level (`interface_id IS NULL`) samples —
+writers use `ON CONFLICT DO NOTHING` for retry-safe batch ingestion.
+
+**Scheduler / single-writer protection (documented Phase 2, implemented Phase 5 —
+ADR-011):** the telemetry generator runs in a single uvicorn worker and takes a
+`pg_try_advisory_lock` before generating; the unique constraints above remain the final
+defense if two writers ever race. No exactly-once delivery is claimed — the guarantee is
+*at-most-once per (device, interface, ts)*, enforced by the database.
 
 ## 7. Design trade-offs (important ones)
 

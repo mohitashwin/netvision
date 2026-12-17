@@ -247,7 +247,7 @@ flowchart TB
 | ADR | Decision | Rationale | Status |
 |---|---|---|---|
 | ADR-001 | Modular monolith (FastAPI + React + one DB) | Simplest structure that still demonstrates module boundaries; matches interview expectations | Accepted |
-| ADR-002 | Python 3.15.2 (installed) with FastAPI ≥ 0.162.3, Pydantic ≥ 2.14, SQLAlchemy ≥ 2.0.52 | Only installed Python; those minimums are the releases with explicit Python 3.15 support (verified Dec 2026). Exact pins locked in Phase 2 after a compatibility spike | Accepted, pin pending |
+| ADR-002 | Python 3.15.2 (installed) with FastAPI ≥ 0.162.3, Pydantic ≥ 2.14, SQLAlchemy ≥ 2.0.52 | Only installed Python; those minimums are the releases with explicit Python 3.15 support (verified Dec 2026). Exact pins locked in Phase 2 after a compatibility spike | **Accepted, pins locked** (Phase 2: `backend/requirements.lock.txt`, 46 packages, `pip check` clean) |
 | ADR-003 | In-process asyncio telemetry engine (no Celery/Redis) | Deterministic, testable, zero extra infra; volume is synthetic and small | Accepted |
 | ADR-004 | Polling for live data in v1; SSE evaluated later | Simplest reliable approach (§7) | Accepted |
 | ADR-005 | Telemetry module isolated behind a service interface | Leaves the door open to a separate worker process if generation ever gets heavy | Accepted |
@@ -256,6 +256,7 @@ flowchart TB
 | ADR-008 | PostgreSQL 17 on host (existing install) for dev; `postgres:17-alpine` image in Compose | Reuses installed service in CI-style parity; Compose uses its own volume/credentials/db name `netvision` | Accepted |
 | ADR-009 | Packet Tracer kept as independent educational artifact | No genuine, demonstrated telemetry integration path; honest labelling beats a fragile claim | Accepted |
 | ADR-010 | No Grafana in v1 | One less container/port; NetVision UI is the showcase | Accepted (revisit Phase 8) |
+| ADR-011 | Scheduler protection: single uvicorn worker + `pg_try_advisory_lock`; DB unique constraints are the final defense | Documented in Phase 2, implemented with the generator in Phase 5. Telemetry uniqueness `(device_id, interface_id, ts) NULLS NOT DISTINCT` already enforced by PostgreSQL 17; no exactly-once claim — at-most-once per key, retry-safe via `ON CONFLICT DO NOTHING` | Accepted (implement Phase 5) |
 
 ## 11. Preliminary REST API surface (contract sketch)
 
@@ -288,5 +289,9 @@ Frontend: React 19.3.1, Vite 8.4.4, Tailwind CSS 4.3.5, TanStack Query 5.108.7,
 `@xyflow/react` 13.1.0, Recharts 3.11.3, Vitest 5.x. Tooling: Node 24.18.0, npm 11.16.0,
 Docker 29.10.1, Compose v5.8.1, Git 2.55.0, GH CLI 2.106.1.
 Sources: package registries / official release pages queried 2026-12-17 (npm, PyPI changelog
-mirrors, SQLAlchemy blog, React ecosystem tracker). Exact pins are locked in Phase 2 after
-`pip install` + `pip check` + a smoke test — no version numbers are claimed as installed yet.
+mirrors, SQLAlchemy blog, React ecosystem tracker). Exact backend pins were locked in
+Phase 2 (`backend/requirements.lock.txt`, installed and `pip check`-verified 2026-12-17;
+SQLAlchemy and mypy installed from their official pure-python wheels because Smart App
+Control on this host blocks the unsigned cp315 binaries). Windows dev note: run the API
+with `python -m app.main` (uvicorn `loop="none"`) — uvicorn's default Windows loop
+factory returns `ProactorEventLoop`, which psycopg's async mode rejects.
