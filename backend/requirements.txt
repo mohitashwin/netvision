@@ -1,0 +1,19 @@
+# NetVision backend — runtime dependencies (approved 2026-12-17)
+#
+# Windows / Smart App Control note (2026-12-17): this host enforces Smart App Control,
+# which blocks some unsigned cp315 binaries. Two packages are therefore installed from
+# their official PURE-PYTHON wheels of the SAME pinned version (both verified working):
+#   - SQLAlchemy==2.1.10  -> sqlalchemy-2.1.10-py3-none-any.whl
+#   - mypy==2.5.0         -> mypy-2.5.0-py3-none-any.whl   (in requirements-dev.txt)
+# psycopg uses its pure-Python implementation with the host PostgreSQL 17 libpq
+# (NV_PG_LIB_DIR in .env; set automatically by app.core.config). In Linux containers
+# the binary wheels are used normally. See requirements.lock.txt for exact versions.
+fastapi==0.168.1
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+SQLAlchemy[asyncio]==2.1.10
+alembic==1.20.1
+psycopg[binary]==3.3.10
+structlog==26.1.0
+prometheus-client==0.27.0
