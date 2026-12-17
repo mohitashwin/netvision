@@ -4,9 +4,10 @@ Usage:
     python -m app.seed.run_seed                 # inventory + scenarios (no users)
     python -m app.seed.run_seed --demo-users     # also 3 demo users (opt-in)
 
-Demo users are OFF by default (demo safeguard). Their password_hash is a
-non-functional placeholder until Phase 3 replaces it with a bcrypt hash, so
-no login can ever succeed against Phase 2 data.
+Demo users are OFF by default (demo safeguard). When requested with
+--demo-users they get real Argon2id hashes of NV_DEMO_USER_PASSWORD, so
+Phase 3 logins work against the synthetic lab accounts. The seed refuses to
+create demo users when NV_ENVIRONMENT=production.
 
 Every insert is get-or-create on a natural key: re-running never duplicates
 rows and never rewrites existing data. Validation runs against the database
@@ -27,6 +28,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.security import hash_password
 from app.db.session import get_sessionmaker
 from app.modules.auth.models import Role, User
 from app.modules.inventory.models import (
@@ -228,7 +230,19 @@ async def _seed_inventory(session: AsyncSession, result: SeedResult) -> None:
 
 
 async def _seed_demo_users(session: AsyncSession, result: SeedResult, password: str) -> None:
-    """Opt-in only. Placeholder hash: login MUST fail until Phase 3 rewrites it."""
+    """Opt-in development accounts with real Argon2id hashes (Phase 3).
+
+    Re-running refreshes the hash (password rotation) and never duplicates
+    users. Refuses to run when NV_ENVIRONMENT=production.
+    """
+    settings = get_settings()
+    if settings.environment == "production":
+        raise SystemExit("refusing to seed demo users in production")
+    if len(password) < settings.min_password_length:
+        raise SystemExit(
+            f"NV_DEMO_USER_PASSWORD must be at least {settings.min_password_length} characters"
+        )
+    pw_hash = hash_password(password)
     users = (
         ("admin", "ADMIN"),
         ("operator", "NETWORK_OPERATOR"),
@@ -241,14 +255,18 @@ async def _seed_demo_users(session: AsyncSession, result: SeedResult, password: 
             User,
             keys={"username": username},
             defaults={
-                "password_hash": "!placeholder-not-a-valid-hash",
+                "password_hash": pw_hash,
                 "role_id": roles[role_name],
                 "is_active": True,
             },
             result=result,
             entity="users",
         )
-        del row
+        # Idempotent re-seed: keep hash/role/state aligned with current env.
+        if row.password_hash != pw_hash or row.role_id != roles[role_name] or not row.is_active:
+            row.password_hash = pw_hash
+            row.role_id = roles[role_name]
+            row.is_active = True
         result.demo_users += 1
 
 
@@ -320,6 +338,9 @@ async def run_seed(
     session: AsyncSession | None = None,
 ) -> SeedResult:
     result = SeedResult()
+    settings = get_settings()
+    if demo_users and settings.environment == "production":
+        raise SystemExit("refusing to seed demo users in production")
     owns_session = session is None
     if session is None:
         session = get_sessionmaker()()
@@ -350,7 +371,7 @@ async def _main() -> int:
     parser.add_argument(
         "--demo-users",
         action="store_true",
-        help="also create admin/operator/viewer (placeholder hashes)",
+        help="also create admin/operator/viewer (Argon2id hashes of NV_DEMO_USER_PASSWORD)",
     )
     args = parser.parse_args()
 

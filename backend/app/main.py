@@ -5,13 +5,16 @@ from __future__ import annotations
 import time
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import Counter, Histogram
 
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestIDMiddleware
+from app.modules.auth.router import router as auth_router
 from app.modules.health.router import router as health_router
+from app.modules.users.router import router as users_router
 
 REQUESTS = Counter(
     "netvision_http_requests_total",
@@ -28,17 +31,27 @@ LATENCY = Histogram(
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    # Fail fast when the signing secret is missing/weak — never start insecure.
+    settings.validate_security()
     configure_logging(settings.log_level, settings.environment)
 
     app = FastAPI(
         title="NetVision API",
-        version="0.2.0",
+        version="0.3.0",
         description=(
             "Enterprise network monitoring and analytics platform. "
             "All network telemetry in this application is SYNTHETIC."
         ),
     )
     app.add_middleware(RequestIDMiddleware)
+    # CORS: explicit allowlist; credentials (cookies) only from these origins.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    )
     register_exception_handlers(app)
 
     @app.middleware("http")
@@ -52,7 +65,8 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(health_router)
-    # Future phases mount their routers under /api/v1 (ARCHITECTURE §11).
+    app.include_router(auth_router)
+    app.include_router(users_router)
     return app
 
 
