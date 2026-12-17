@@ -66,6 +66,21 @@ class Settings(BaseSettings):
     seed_demo_users: bool = Field(default=False)
     demo_user_password: str = Field(default="")
 
+    # --- Security (Phase 3) ---
+    jwt_secret: str = Field(default="")
+    jwt_issuer: str = Field(default="netvision-backend")
+    jwt_audience: str = Field(default="netvision-api")
+    access_token_minutes: int = Field(default=30)
+    refresh_token_days: int = Field(default=7)
+    cookie_secure: bool = Field(default=False)
+    cors_origins: str = Field(default="http://localhost:5174")
+    login_max_attempts: int = Field(default=5)
+    login_window_minutes: int = Field(default=15)
+    login_cooldown_minutes: int = Field(default=15)
+    min_password_length: int = Field(default=12)
+    # In production /metrics stays hidden unless explicitly published.
+    metrics_public: bool = Field(default=False)
+
     @field_validator("db_port")
     @classmethod
     def _port_range(cls, v: int) -> int:
@@ -86,6 +101,44 @@ class Settings(BaseSettings):
         if v not in {"development", "test", "production"}:
             raise ValueError("environment must be development|test|production")
         return v
+
+    @field_validator(
+        "access_token_minutes",
+        "refresh_token_days",
+        "login_max_attempts",
+        "login_window_minutes",
+        "login_cooldown_minutes",
+    )
+    @classmethod
+    def _positive(cls, v: int) -> int:
+        if v < 1:
+            raise ValueError("must be >= 1")
+        return v
+
+    @field_validator("min_password_length")
+    @classmethod
+    def _min_pw(cls, v: int) -> int:
+        if v < 8:
+            raise ValueError("min_password_length must be >= 8")
+        return v
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def metrics_exposed(self) -> bool:
+        return self.environment != "production" or self.metrics_public
+
+    def validate_security(self) -> None:
+        """Fail fast at startup when the JWT configuration is unusable."""
+        if len(self.jwt_secret) < 32:
+            raise RuntimeError(
+                "NV_JWT_SECRET must be set to at least 32 characters "
+                '(generate with: python -c "import secrets; print(secrets.token_hex(32))")'
+            )
+        if self.jwt_secret.lower().startswith(("changeme", "change_me", "placeholder")):
+            raise RuntimeError("NV_JWT_SECRET is a placeholder value; generate a random secret")
 
     @property
     def database_url(self) -> str:

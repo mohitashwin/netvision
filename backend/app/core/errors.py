@@ -27,6 +27,20 @@ _STATUS_CODES: dict[int, str] = {
 }
 
 
+class APIError(StarletteHTTPException):
+    """HTTPException carrying a machine-readable ARCHITECTURE §6.6 code."""
+
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        message: str,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        super().__init__(status_code=status_code, detail=message, headers=headers)
+        self.code = code
+
+
 def error_body(
     code: str, message: str, request: Request, details: list[dict[str, Any]] | None = None
 ) -> dict[str, Any]:
@@ -54,7 +68,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-        code = _STATUS_CODES.get(exc.status_code, "HTTP_ERROR")
+        code = getattr(exc, "code", None) or _STATUS_CODES.get(exc.status_code, "HTTP_ERROR")
         detail = exc.detail if isinstance(exc.detail, str) else "Request failed."
         return JSONResponse(
             status_code=exc.status_code,
