@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import CIDR, INET, JSONB, TIMESTAMP
 from sqlalchemy.orm import Mapped, mapped_column
@@ -138,6 +139,14 @@ class Interface(Base):
         Index("ix_interfaces_device_id", "device_id"),
         Index("ix_interfaces_vlan_id", "vlan_id"),
         Index("ix_interfaces_subnet_id", "subnet_id"),
+        # Duplicate IP allocation is impossible database-wide (NULLs allowed:
+        # L2 switchports carry no address).
+        Index(
+            "ux_interfaces_ip_address",
+            "ip_address",
+            unique=True,
+            postgresql_where=text("ip_address IS NOT NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
