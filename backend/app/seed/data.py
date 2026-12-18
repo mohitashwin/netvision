@@ -537,7 +537,45 @@ IFACES.extend(
     for host, ip, cidr, vk in _ENDPOINT_NICS
 )
 
-# --- network links: exactly 5 device-to-device links ------------------------
+# --- access ports + endpoint links (Phase 4 topology completion) ------------
+# Every endpoint physically lands on an access port of its floor/server/branch
+# switch (NETWORK_DESIGN §2). Access ports are pure L2 switchports: no IP
+# address, VLAN association only, uniform 1 GbE (documented lab choice).
+# Justified additions — without them 21 of 27 devices are isolated nodes.
+# (switch_host, port_name, endpoint_host, vlan_key)
+ACCESS_PORTS: list[tuple[str, str, str, tuple[int, str]]] = [
+    # HQ-SW2 — floor 2 access (11 endpoints)
+    ("HQ-SW2", "Gi0/1", "IT-WS-01", (20, "HQ")),
+    ("HQ-SW2", "Gi0/2", "AP-01", (10, "HQ")),
+    ("HQ-SW2", "Gi0/3", "ENG-WS-01", (30, "HQ")),
+    ("HQ-SW2", "Gi0/4", "ENG-WS-02", (30, "HQ")),
+    ("HQ-SW2", "Gi0/5", "ENG-WS-03", (30, "HQ")),
+    ("HQ-SW2", "Gi0/6", "ENG-LT-01", (30, "HQ")),
+    ("HQ-SW2", "Gi0/7", "FIN-WS-01", (40, "HQ")),
+    ("HQ-SW2", "Gi0/8", "FIN-WS-02", (40, "HQ")),
+    ("HQ-SW2", "Gi0/9", "PRN-FIN-01", (40, "HQ")),
+    ("HQ-SW2", "Gi0/10", "HR-WS-01", (50, "HQ")),
+    ("HQ-SW2", "Gi0/11", "IP-PHONE-01", (70, "HQ")),
+    # HQ-SW3 — server room + DMZ (7 servers)
+    ("HQ-SW3", "Gi0/1", "SRV-DNS-01", (100, "HQ")),
+    ("HQ-SW3", "Gi0/2", "SRV-DHCP-01", (100, "HQ")),
+    ("HQ-SW3", "Gi0/3", "SRV-APP-01", (100, "HQ")),
+    ("HQ-SW3", "Gi0/4", "SRV-DB-01", (100, "HQ")),
+    ("HQ-SW3", "Gi0/5", "SRV-NMS-01", (100, "HQ")),
+    ("HQ-SW3", "Gi0/6", "SRV-WEB-01", (200, "HQ")),
+    ("HQ-SW3", "Gi0/7", "SRV-MAIL-01", (200, "HQ")),
+    # BR-SW1 — branch access (3 endpoints; Gi0/1 is the trunk to BR-R1)
+    ("BR-SW1", "Gi0/2", "BR-WS-01", (30, "BR")),
+    ("BR-SW1", "Gi0/3", "BR-WS-02", (30, "BR")),
+    ("BR-SW1", "Gi0/4", "BR-PRN-01", (50, "BR")),
+]
+
+IFACES.extend(
+    (switch, port, 1000, None, None, vk, "UP", "UP", "Access port")
+    for switch, port, _endpoint, vk in ACCESS_PORTS
+)
+
+# --- network links: 5 infrastructure + 21 access = 26 -----------------------
 # (a_host, a_if, b_host, b_if, media, speed, status)
 LINKS = [
     ("HQ-R1", "Gi0/0/1", "HQ-SW1", "Gi1/0/24", "COPPER", 1000, "UP"),
@@ -546,6 +584,11 @@ LINKS = [
     ("HQ-SW1", "Gi1/0/2", "HQ-SW3", "Gi0/24", "COPPER", 1000, "UP"),
     ("BR-R1", "Gi0/1", "BR-SW1", "Gi0/1", "COPPER", 1000, "UP"),
 ]
+
+LINKS.extend(
+    (endpoint, "eth0", switch, port, "COPPER", 1000, "UP")
+    for switch, port, endpoint, _vk in ACCESS_PORTS
+)
 
 # --- simulation scenario definitions (FR-N4 / NETWORK_DESIGN §9) ------------
 # (name, type, params, seed)
@@ -601,7 +644,7 @@ EXPECTED_COUNTS = {
     "vlans": 13,
     "subnets": 16,
     "devices": 27,
-    "interfaces": 50,
-    "network_links": 5,
+    "interfaces": 71,
+    "network_links": 26,
     "simulation_scenarios": 6,
 }
