@@ -23,6 +23,8 @@ from app.modules.inventory.routers import (
     topology_router,
     vlans_router,
 )
+from app.modules.simulation.router import simulation_router
+from app.modules.telemetry.router import telemetry_router
 from app.modules.users.router import router as users_router
 
 REQUESTS = Counter(
@@ -46,7 +48,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="NetVision API",
-        version="0.4.0",
+        version="0.5.0",
         description=(
             "Enterprise network monitoring and analytics platform. "
             "All network telemetry in this application is SYNTHETIC."
@@ -83,6 +85,8 @@ def create_app() -> FastAPI:
     app.include_router(subnets_router)
     app.include_router(links_router)
     app.include_router(topology_router)
+    app.include_router(simulation_router)
+    app.include_router(telemetry_router)
     return app
 
 
