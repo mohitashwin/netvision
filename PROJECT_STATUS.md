@@ -6,17 +6,18 @@
 
 ## 1. Current phase
 
-**Phase 4 — Network inventory, topology and Packet Tracer research — COMPLETE
-(code + DB + docs + tests + live verification), awaiting user approval to
-begin Phase 5 (telemetry, alerts, analytics).** Packet Tracer remains NOT
-installed; the install decision is a separate explicit approval gate.
+**Phase 5 — Telemetry simulation & monitoring — COMPLETE (code + DB + docs +
+tests + live verification), awaiting user approval to begin Phase 6
+(frontend UI).** Packet Tracer remains NOT installed; the install decision is
+a separate explicit approval gate. Alert evaluation/dedup/ack/MTTR analytics
+are deferred to Phase 7 per the approved Phase 5 scope.
 
 ## 2. Completed tasks (Phase 1)
 
 | # | Task | Evidence |
 |---|---|---|
 | 1 | Workspace verified: `repository root (local path redacted)` exists and is empty | `Get-Location` + directory listing 2026-12-17 |
-| 2 | Read-only environment audit (OS, Python, Node, Docker, Git, PG, WSL, ports, disk, Packet Tracer) | §7 below |
+| 2 | Read-only environment audit (OS, Python, Node, Docker, Git, PG, WSL, ports, disk, Packet Tracer) | §9 below |
 | 3 | OpsSphere presence confirmed read-only; **no modification performed** | dir listing only; port 8088 not listening |
 | 4 | Version compatibility research for Python 3.15 + FastAPI/Pydantic/SQLAlchemy, and frontend stack | sources dated 2026-12-17, ARCHITECTURE §12 |
 | 5–10 | Six planning documents written (`REQUIREMENTS`, `ARCHITECTURE`, `DATABASE_DESIGN`, `NETWORK_DESIGN`, `ROADMAP`, `PROJECT_STATUS`) | files exist; commit `abb6058` |
@@ -25,7 +26,7 @@ installed; the install decision is a separate explicit approval gate.
 
 | # | Task | Evidence |
 |---|---|---|
-| 1 | Git repo with `.gitignore`; local-only identity; **no remote** | `git log` (see §9) |
+| 1 | Git repo with `.gitignore`; local-only identity; **no remote** | `git log` (see §11) |
 | 2 | `.venv` (Python 3.15.2) + approved dependency install; `pip check` clean | `No broken requirements found` |
 | 3 | `backend/requirements.lock.txt` — exact pins + SAC pure-wheel notes | file exists |
 | 4 | FastAPI app factory: config, structured logging, error envelope, request-id middleware, `/healthz` `/readyz` `/metrics` | live evidence (Phase 2 report) |
@@ -79,25 +80,49 @@ changes, no frontend auth UI (backend-only phase per ROADMAP).
 | 4 | Seven API routers registered (`/devices` `/interfaces` `/locations` `/vlans` `/subnets` `/links` `/topology`), app version 0.4.0; seed expanded to **71 interfaces + 26 links** (was 50/5), invariant check passes | commit `c72d18e`; `run_seed` JSON `all inventory invariants OK` |
 | 5 | RBAC unchanged: reads need `inventory:read`/`topology:read`, writes `inventory:write`; new endpoint matrix test (7 reads × all roles, 13 writes × VIEWER 403 / ADMIN+OPERATOR never 403); no permission expansion | `test_rbac.py` |
 | 6 | Tests: **96 total green** (61 Phase 3 + 35 new: devices 2, interfaces 2, locations+vlans 4, subnets+links 4, topology 6, regressions 8, RBAC +9) | `pytest -q` → `96 passed` 2026-12-18 |
-| 7 | Quality gates: ruff check ✓ · ruff format ✓ (65 files) · pytest **96 passed** ✓ · alembic check ✓ · pip check ✓ · eslint ✓; **mypy ✓ (49 files) earlier on the same final code**, then late in the session Smart App Control began blocking mypy's `librt` DLL and rolldown's `.node` (frontend build) — host-policy issue, never worked around (see §9.1–2) | run 2026-12-18 |
+| 7 | Quality gates: ruff check ✓ · ruff format ✓ (65 files) · pytest **96 passed** ✓ · alembic check ✓ · pip check ✓ · eslint ✓; **mypy ✓ (49 files) earlier on the same final code**, then late in the session Smart App Control began blocking mypy's `librt` DLL and rolldown's `.node` (frontend build) — host-policy issue, never worked around (see §10.1–2) | run 2026-12-18 |
 | 8 | `NETWORK_DESIGN.md` rewritten: Mermaid topology + location hierarchy, device/interface/access-port/link tables (71/26), VLAN/subnet tables matching DB row-for-row, **conceptual-vs-implemented** boundary table, PT 9.0.1 research | commit `299a57d` |
 | 9 | Packet Tracer research (read-only, §9 of brief): PT **9.0.1** (25 Jul 2026), free via NetAcad account, Win 11/macOS 12/Ubuntu 22.04–24.04, 4 GB RAM + 1.4 GB disk; local machine meets requirements (Win 11 build 26300, 239 GB free) but **not installed** (no Program Files / uninstall entries); **no official stable telemetry-export API** — PT Extensions API is in-app scripting, community bridges unverified, IOS XE MDT docs apply to real devices only | NETWORK_DESIGN §14; **install awaits explicit approval** |
 | 10 | Live smoke on `127.0.0.1:8001` (`python -m app.main`): `/healthz` 200 `{"status":"ok"}`; admin login 200 (token 248 chars); `devices total=27`; `interfaces=71 links=26 vlans=13 subnets=16 locations=10`; topology `nodes=27 edges=26`, `node0=d:1`, `edge0=l:1`; viewer `POST /devices` → **403 `INSUFFICIENT_ROLE`**; admin invalid CIDR `10.71.0.0/15` → **422 `VALIDATION_ERROR`** | captured responses 2026-12-18 |
-| 11 | Six Phase 4 commits + status commit; **local only, no remote**; working tree clean | `git log` (§10) |
+| 11 | Six Phase 4 commits + status commit; **local only, no remote**; working tree clean | `git log` (§11) |
 
 **Not done in Phase 4 (by design):** no telemetry/alerts/analytics engine
 (Phase 5), no frontend UI changes, no Packet Tracer install, no GitHub push,
 no OpsSphere change, no global packages, ₹0 spent.
 
-## 6. Pending tasks
+## 6. Completed tasks (Phase 5, 2026-12-18)
+
+| # | Task | Evidence |
+|---|---|---|
+| 1 | Migration `f0e1d2c3b4a5` (single head): `simulation_scenarios` — 6 legacy seed rows deleted, `scenario_type→mode` (CHECK `normal\|degraded\|link_failure\|recovery`), `params→parameters`, `status→is_active` (boolean via `USING`), `stopped_at→ended_at`, partial unique index `ux_simulation_scenarios_one_active`; `telemetry_samples` — `ts→recorded_at`, `cpu/memory/packet_loss→*_pct`, `interface_oper_status→interface_up` (boolean), `scenario_tag` dropped → `scenario_id` FK `ON DELETE SET NULL` + index, new `bandwidth_util_pct` 0–100 check, `interface_up requires interface` check; composite time-series indexes follow the renames; downgrade restores Phase 2 column shapes (legacy rows regenerated by seed) | `alembic upgrade/downgrade/upgrade` roundtrip; `alembic check` → `No new upgrade operations detected`; `alembic heads` → single `f0e1d2c3b4a5` |
+| 2 | Models aligned to migration (renamed columns, new checks/indexes incl. partial unique active-scenario index); hourly-rollup docstring corrected | `app/modules/telemetry/models.py`; 0 drift |
+| 3 | Deterministic generator `telemetry/generator.py`: 4 modes with fixed bounds (normal cpu 8–45/lat 2–15/loss ≤0.2; degraded 75–95/45–90/0.5–2; link_failure affected → `interface_up=false`, loss 6–12, lat 250–600, bw/util 0; recovery ≈ normal elevated); per-sample RNG keyed `seed\|mode\|device\|iface\|epoch` (order/count independent); device-level vs interface-level row shapes enforced by DB checks; `source:"synthetic"` on every row | unit tests `test_generator_*` (3) |
+| 4 | REST APIs (hand-written, existing `{"error":…}` envelope): `GET /simulation/scenarios` (`inventory:read`, mode/is_active filters + pagination), `POST /simulation/scenarios/{id}/start` & `/{id}/stop` (`scenarios:run`), `POST /telemetry/generate` (ticks 1–10, optional mode override, active-scenario driven when omitted, epoch floored to fixed interval), `GET /telemetry/latest` (DISTINCT ON latest device-level row per device, page/device filter), `GET /telemetry/devices/{id}` & `/interfaces/{id}` (from/to/limit/interval grid); error codes `SCENARIO_NOT_FOUND` 404, `SCENARIO_ALREADY_ACTIVE` 409, `ACTIVE_SCENARIO_EXISTS` 409, `SCENARIO_NOT_ACTIVE` 409, `DEVICE_NOT_FOUND`/`INTERFACE_NOT_FOUND` 404, `to<from`/`ticks>10` 422 `VALIDATION_ERROR`; **no permission expansion** | routers wired in `main.py`, app version 0.5.0; live smoke §6 row 12 |
+| 5 | Audit for mutating actions: `simulation.scenario_started`, `simulation.scenario_stopped`, `telemetry.generated` via the separate-session writer | dev DB rows (actor `operator`, outcome `SUCCESS`) |
+| 6 | Config: `NV_TELEMETRY_INTERVAL_SECONDS` (default 60) and `NV_TELEMETRY_RETENTION_DAYS` (default 7), both ≥1 validated | `app/core/config.py` |
+| 7 | Retention & rollup: `rollup_and_purge` aggregates raw samples older than the cutoff **hour** into hourly `telemetry_rollups` (7 metrics, `ON CONFLICT DO UPDATE`) then deletes them; never commits (caller-owned transaction) | `test_retention_rollup_and_purge` (purged=3, rollups count>0, min≤avg≤max, baseline survives) |
+| 8 | Retry-safe ingest: bulk `INSERT … ON CONFLICT DO NOTHING` on `(device_id, interface_id, recorded_at)` NULLS NOT DISTINCT with `RETURNING` (psycopg reports −1 rowcount without it); `source` stripped before insert | `ingest.py`; exact-batch tests |
+| 9 | Seed: 4 default scenarios (`S1 normal`…`S4 recovery`, seeds 2001–2004, `EXPECTED_COUNTS=4`) + deterministic baseline of **324 device-level rows** (27 devices × 12 marks at 2026-12-18T00:00Z+10 min) written only when `telemetry_samples` is empty; reported via `created`/`existing` (validations list unchanged); migration deleted the 6 legacy seed rows first | run 1: `created {simulation_scenarios:4, telemetry_samples:324}`; run 2: `created {}`, `existing telemetry_samples 324`, `all inventory invariants OK` |
+| 10 | Tests: **111 total green** (96 Phase 4 + 15 new: generator determinism/bounds/link-failure transitions, exact batch + dedup, degraded values, active-scenario generation, RBAC matrix, start/stop + audit entries, latest pagination/filter, window/limit/interval, 404/422 envelope, retention rollup+purge) | `pytest -q` → `111 passed` 2026-12-18 |
+| 11 | Quality gates: ruff check ✓ · ruff format ✓ (76 files) · **mypy ✓ (59 files)** · pytest 111 ✓ · `alembic heads` single ✓ · `alembic check` 0 drift ✓ · pip check ✓ (SAC did not block mypy this session) | run 2026-12-18, all exit 0 |
+| 12 | Live smoke on `127.0.0.1:8001` (`python -m app.main`, responses captured): `/healthz` 200; scenarios (viewer) 200 `total=4`; start `#7` → 200 `is_active=true`; re-start → **409 `SCENARIO_ALREADY_ACTIVE`**; start `#8` while active → **409 `ACTIVE_SCENARIO_EXISTS`**; viewer start → **403 `INSUFFICIENT_ROLE`**; generate (active s1) → 200 `rows_written=98` (27+71) `scenario_id=7` `source=synthetic`; latest (viewer) → device rows with cpu/lat/loss + `source`; device series 00:00–00:50 → 6 baseline rows, `interval=3600` → only 00:00 & 01:00; `to<from` → **422**; unknown device → **404 `DEVICE_NOT_FOUND`**; link_failure `#9` + generate → `mode=link_failure`, interface series `interface_up=false` `loss=11.57` `latency=378.61` `bw=0`; stop → 200 `ended_at` set; re-stop → **409 `SCENARIO_NOT_ACTIVE`**; `ticks=11` → **422**; audit rows confirmed in DB | captured responses 2026-12-18 |
+| 13 | Four Phase 5 code commits + status commit; **local only, no remote**; working tree clean | `git log` (§11) |
+
+**Not done in Phase 5 (by design):** no alert evaluation engine/dedup/ack/
+resolve/MTTR analytics (Phase 7), no frontend UI (Phase 6), no
+scheduler-driven retention job (function is on-demand; scheduling Phase 7),
+no Packet Tracer install, no GitHub push, no OpsSphere change, synthetic
+telemetry only — zero real device connections.
+
+## 7. Pending tasks
 
 | Task | Phase | Blocked on |
 |---|---|---|
-| Approve Phase 4 report → start Phase 5 (telemetry/alerts/analytics) | 4→5 gate | **User approval** |
+| Approve Phase 5 report → start Phase 6 (frontend UI) | 5→6 gate | **User approval** |
 | Install Packet Tracer 9.0.1 + build `.pkt` lab (optional artifact) | 4 optional | **Separate explicit user approval** (never implied) |
-| Frontend UI phases, Docker/CI, docs, publish | 5–10 | sequential phase approvals |
+| Frontend UI phases, Docker/CI, docs, publish | 6–10 | sequential phase approvals |
 
-## 7. Architecture decisions (recorded)
+## 8. Architecture decisions (recorded)
 
 ADR-001 modular monolith · ADR-002 Python 3.15 + pins locked · ADR-003 in-process
 asyncio telemetry engine · ADR-004 polling for v1 · ADR-005 telemetry behind a
@@ -116,24 +141,30 @@ pure `validate.py` functions + service-level referential checks; error codes
 shared with Phase 3 envelope; topology assembled in memory from ≤6 bulk
 SELECTs with stable `d:`/`l:` ids; audit rows written via the existing
 separate-session writer and now enforced append-only at the DB trigger
-level.**
+level.** **ADR-014 telemetry simulation design (Phase 5): all telemetry is
+synthetic and generated in-process — deterministic per-sample RNG keyed
+`seed|mode|device|interface|epoch` so values never depend on generation
+order; one scenario active at a time (partial unique index) with explicit
+409 `ACTIVE_SCENARIO_EXISTS` instead of silent auto-stop; raw retention +
+hourly rollup runs on demand inside the caller's transaction (no scheduler
+until Phase 7); `source:"synthetic"` carried in API payloads, never stored.**
 
-## 8. Environment status (updated 2026-12-18, Phase 4)
+## 9. Environment status (updated 2026-12-18, Phase 5)
 
 | Item | Observed value |
 |---|---|
 | Python / venv | 3.15.2 in `.venv`; **51 locked packages**; `pip check` clean |
 | Key versions | PyJWT 2.15.1 · argon2-cffi 25.1.0 · FastAPI 0.168.1 · SQLAlchemy 2.1.10 · psycopg 3.3.10 · pydantic 2.14.4 · alembic 1.20.1 · pytest 9.2.0 · ruff 0.17.7 · uvicorn 0.58.0 · httpx 0.29.0 |
-| Migrations | `d37033012fbc` (0001) → `063e8a2ce555` (0002) → `b7e4f0a91c23` (0003 login window + audit trigger) = head; `alembic check` 0 drift |
+| Migrations | `d37033012fbc` (0001) → `063e8a2ce555` (0002) → `b7e4f0a91c23` (0003) → `f0e1d2c3b4a5` (0004 telemetry/scenario alignment) = head; single head; `alembic check` 0 drift |
 | Docker Desktop | Engine running; `netvision-postgres-1` on `127.0.0.1:5433`, volume `netvision_pgdata` |
-| Database | `netvision`: 27 devices, **71 interfaces**, 26 links, 13 VLANs, 16 subnets, 10 locations, 3 roles, 3 users; audit_logs 802 rows (append-only trigger active); DB size **9 822 kB** |
-| Test database | `netvision_test` created/dropped per pytest session by conftest; migration head + full seed per run; **96 tests** green against it |
+| Database | `netvision`: 27 devices, **71 interfaces**, 26 links, 13 VLANs, 16 subnets, 10 locations, 3 roles, 3 users, **4 simulation scenarios**, **520 telemetry samples** (324 baseline + 196 live-smoke); audit_logs 816 rows (append-only trigger active); DB size **10 070 kB** |
+| Test database | `netvision_test` created/dropped per pytest session by conftest; migration head + full seed per run; **111 tests** green against it |
 | Ports | backend **8001** (`python -m app.main` — required on Windows: uvicorn's default loop breaks psycopg), frontend **5174**, Postgres **5433**, Prom **9091** reserved |
-| Git | local repo only, **no remote** (see §10 for history); identity `Mohit B <196936922+mohitashwin@users.noreply.github.com>` |
+| Git | local repo only, **no remote** (see §11 for history); identity `Mohit B <196936922+mohitashwin@users.noreply.github.com>` |
 | Secrets | `NV_JWT_SECRET` (64 hex) + `NV_DEMO_USER_PASSWORD` (36 hex) + `NV_SUPERUSER_PASSWORD` in gitignored `.env`; `.env.example` has CHANGE_ME placeholders only |
 | OpsSphere | untouched; Packet Tracer still not installed (research only) |
 
-## 9. Known limitations (Phase 4)
+## 10. Known limitations (Phase 4 & 5)
 
 1. **Smart App Control enforced** (host-level, never disabled): PyJWT and
    argon2-cffi installed from official pure wheels; `psycopg-binary` DLL is
@@ -167,8 +198,22 @@ level.**
    counter must be revisited.
 10. TypeScript still pinned to 6.0.3; Windows selector-loop deprecation
     unchanged (see Phase 2 limitations).
+11. **Retention/rollup is on-demand only** (`rollup_and_purge` inside a
+    caller-owned transaction) — no scheduler runs it yet; ADR-011's
+    single-worker scheduler arrives with the alert/analytics phase.
+12. **At most one scenario may be active** (partial unique index): starting
+    another returns 409 `ACTIVE_SCENARIO_EXISTS` instead of silently stopping
+    the previous one — explicit operator control, by design.
+13. **Scenario ids in the existing dev DB start at 7** (migration 0004
+    deleted the 6 legacy seed rows without resetting the identity
+    sequence); fresh databases/tests get ids 1–4. Tests use fixed ids that
+    are valid on fresh databases only.
+14. **Generate timestamps follow wall-clock time** floored to the fixed
+    interval, so repeated generates inside the same interval deduplicate to
+    0 new rows (`ON CONFLICT DO NOTHING`) — by design for retry safety;
+    `rows_written` reports what was actually inserted.
 
-## 10. Git history (local only, no remote)
+## 11. Git history (local only, no remote)
 
 | Commit | Contents |
 |---|---|
@@ -185,11 +230,17 @@ level.**
 | `c72d18e` | Topology endpoint + seven routers + seed expanded to 71 interfaces / 26 links |
 | `09d116a` | Phase 4 tests: inventory CRUD, topology query budget, RBAC matrix, regressions (96 green) |
 | `299a57d` | NETWORK_DESIGN.md rewrite: live inventory tables, conceptual-vs-implemented, PT 9.0.1 research |
+| `5a372e5` | Project status update for Phase 4 completion |
+| `4fbd300` | Phase 5 schema: telemetry/scenario column alignment, single-active index, interval/retention settings (migration 0004) |
+| `de08c2c` | Phase 5 telemetry: deterministic 4-mode generator, scenario lifecycle APIs, read APIs, retention/rollup, audit |
+| `2fa3acc` | Phase 5 seed: four default scenarios and 324-row deterministic telemetry baseline |
+| `6b82c6b` | Phase 5 tests: generator determinism/bounds, scenario RBAC and audit, windowing, retention rollup (111 green) |
 
-## 11. Exact next action
+## 12. Exact next action
 
-> **Awaiting your review of the Phase 4 closeout report and approval to begin
-> Phase 5** (telemetry, alerts, analytics per `ROADMAP.md`). Separately: a
-> **Packet Tracer install decision** (PT 9.0.1, ~1.4 GB, NetAcad account
-> required) is requested or declined on its own — Phase 5 will not start and
-> PT will not be installed until you approve each.
+> **Awaiting your review of the Phase 5 closeout report and approval to begin
+> Phase 6** (frontend UI per `ROADMAP.md`). Scope reminders carried forward:
+> alert evaluation/dedup/ack/MTTR analytics remain Phase 7; a **Packet
+> Tracer install decision** (PT 9.0.1, ~1.4 GB, NetAcad account required) is
+> requested or declined on its own — PT will not be installed until you
+> approve it separately.
