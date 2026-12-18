@@ -590,45 +590,15 @@ LINKS.extend(
     for switch, port, endpoint, _vk in ACCESS_PORTS
 )
 
-# --- simulation scenario definitions (FR-N4 / NETWORK_DESIGN §9) ------------
-# (name, type, params, seed)
+# --- simulation scenario definitions (Phase 5 / FR-N4) ----------------------
+# (name, mode, parameters, seed) — all four modes from the Phase 5 brief.
 SCENARIOS = [
-    (
-        "S1 link failure HQ-SW1-HQ-SW2",
-        "LINK_FAILURE",
-        {"target_link": "HQ-SW1:Gi1/0/1<->HQ-SW2:Gi0/24", "affects": "access-VLANs-behind-SW2"},
-        1001,
-    ),
-    (
-        "S2 degraded CPU SRV-DB-01",
-        "DEGRADED_CPU",
-        {"target_device": "SRV-DB-01", "cpu_range": [75, 95], "duration_minutes": 10},
-        1002,
-    ),
-    (
-        "S3 WAN latency spike",
-        "LATENCY_SPIKE",
-        {"target_path": "HQ-R1<->BR-R1", "latency_range_ms": [250, 600]},
-        1003,
-    ),
-    (
-        "S4 packet loss HQ-SW1-HQ-SW3",
-        "PACKET_LOSS",
-        {"target_link": "HQ-SW1:Gi1/0/2<->HQ-SW3:Gi0/24", "loss_range_percent": [6, 12]},
-        1004,
-    ),
-    (
-        "S5 device offline BR-R1",
-        "LINK_FAILURE",
-        {"target_device": "BR-R1", "affects": "branch-subtree"},
-        1005,
-    ),
-    (
-        "S6 recovery to baseline",
-        "RECOVERY",
-        {"restores": ["S1", "S2", "S3", "S4", "S5"], "hold_seconds": 300},
-        1006,
-    ),
+    ("S1 normal baseline", "normal", {}, 2001),
+    ("S2 degraded CPU cluster", "degraded", {}, 2002),
+    # link_failure with affect_all marks every interface down (loss up);
+    # narrower scenarios can pass {"device_ids": [...], "interface_ids": [...]}.
+    ("S3 link failure core trunk", "link_failure", {"affect_all": True}, 2003),
+    ("S4 recovery to baseline", "recovery", {}, 2004),
 ]
 
 ROLES = [
@@ -646,5 +616,5 @@ EXPECTED_COUNTS = {
     "devices": 27,
     "interfaces": 71,
     "network_links": 26,
-    "simulation_scenarios": 6,
+    "simulation_scenarios": 4,
 }

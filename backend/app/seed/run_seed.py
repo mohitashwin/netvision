@@ -22,6 +22,7 @@ import ipaddress
 import json
 import sys
 from dataclasses import dataclass, field
+from datetime import UTC
 from typing import Any
 
 from sqlalchemy import Select, func, select
@@ -211,17 +212,19 @@ async def _seed_inventory(session: AsyncSession, result: SeedResult) -> None:
             entity="network_links",
         )
 
-    # simulation scenario DEFINITIONS (stopped, never started by a user)
-    for name, stype, params, scenario_seed in seed.SCENARIOS:
+    # simulation scenario DEFINITIONS (idle, never started by a user)
+    for name, mode, parameters, scenario_seed in seed.SCENARIOS:
         await _get_or_create(
             session,
             SimulationScenario,
             keys={"name": name},
             defaults={
-                "scenario_type": stype,
-                "params": params,
+                "mode": mode,
+                "parameters": parameters,
                 "seed": scenario_seed,
-                "status": "STOPPED",
+                "is_active": False,
+                "started_at": None,
+                "ended_at": None,
                 "started_by": None,
             },
             result=result,
@@ -331,6 +334,39 @@ async def validate_inventory(session: AsyncSession) -> list[str]:
     return problems
 
 
+async def _seed_telemetry_baseline(session: AsyncSession, result: SeedResult) -> None:
+    """Small deterministic baseline batch: 27 devices x 12 device-level
+    samples at 10-minute marks (2026-12-18T00:00Z..01:50Z) = 324 rows.
+
+    Runs only when `telemetry_samples` is empty so re-seeding never touches
+    live/generated data. Reported via created/existing (not validations) —
+    the baseline size is intentionally independent of EXPECTED_COUNTS.
+    """
+    from datetime import datetime, timedelta
+
+    from app.modules.telemetry import generator
+    from app.modules.telemetry.ingest import insert_samples
+    from app.modules.telemetry.models import TelemetrySample
+
+    existing = int(
+        (await session.execute(select(func.count()).select_from(TelemetrySample))).scalar_one()
+    )
+    if existing:
+        result.existing["telemetry_samples"] = existing
+        return
+
+    device_ids = sorted((await session.execute(select(Device.id).order_by(Device.id))).scalars())
+    base = datetime(2026, 12, 18, 0, 0, tzinfo=UTC)
+    ctx = generator.GeneratorContext(mode="normal", seed=generator.DEFAULT_SEED)
+    rows: list[dict[str, Any]] = []
+    for i in range(12):
+        ts = base + timedelta(minutes=10 * i)
+        for device_id in device_ids:
+            rows.append(generator.device_row(ctx, device_id, ts))
+    written = await insert_samples(session, rows)
+    result.created["telemetry_samples"] = written
+
+
 async def run_seed(
     *,
     demo_users: bool = False,
@@ -346,6 +382,7 @@ async def run_seed(
         session = get_sessionmaker()()
     try:
         await _seed_inventory(session, result)
+        await _seed_telemetry_baseline(session, result)
         if demo_users:
             if not demo_password:
                 raise SystemExit("demo users requested but NV_DEMO_USER_PASSWORD is empty")
