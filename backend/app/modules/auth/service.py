@@ -125,8 +125,11 @@ async def perform_login(
             headers={"Retry-After": str(retry_after)},
         )
 
-    # Observation window: failures older than the window no longer count.
-    if user.last_failed_at is None or now - user.last_failed_at > window:
+    # Observation window: anchored at the FIRST counted failure, so gaps
+    # shorter than the window can never stretch the count across windows
+    # (5 failures must occur inside one 15-minute window to lock).
+    if user.login_window_started_at is None or now - user.login_window_started_at >= window:
+        user.login_window_started_at = now
         user.failed_attempts = 0
 
     if not verify_password(user.password_hash, body.password):
@@ -173,6 +176,7 @@ async def perform_login(
     # Success: reset lockout state and issue tokens.
     user.failed_attempts = 0
     user.last_failed_at = None
+    user.login_window_started_at = None
     user.locked_until = None
     raw_refresh = generate_refresh_token()
     session.add(
@@ -199,8 +203,47 @@ async def perform_login(
     )
 
 
+async def _reuse_detected(session: AsyncSession, request: Request, token_row: RefreshToken) -> None:
+    """Replay of a rotated-away token: revoke every session and audit it."""
+    await session.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == token_row.user_id, RefreshToken.revoked.is_(False))
+        .values(revoked=True)
+    )
+    await session.commit()
+    loaded = (
+        await session.execute(
+            select(User, Role.name)
+            .join(Role, User.role_id == Role.id)
+            .where(User.id == token_row.user_id)
+        )
+    ).first()
+    actor_user_id, actor_username = token_row.user_id, "unknown"
+    if loaded:
+        actor_username = loaded[0].username
+    await _audit(
+        request,
+        action="auth.refresh_reuse",
+        outcome="FAILURE",
+        actor_user_id=actor_user_id,
+        actor_username=actor_username,
+        resource_id=actor_username,
+        details={"reason": "revoked_token_replayed"},
+    )
+    raise APIError(
+        401,
+        "REFRESH_TOKEN_REUSE",
+        "Refresh token reuse detected; all sessions have been revoked.",
+    )
+
+
 async def perform_refresh(session: AsyncSession, request: Request) -> tuple[TokenResponse, str]:
-    """Rotate the refresh token; replay of a revoked token kills all sessions."""
+    """Rotate the refresh token; replay of a revoked token kills all sessions.
+
+    Rotation is claimed with a compare-and-swap UPDATE (id + revoked=false), so
+    two concurrent refreshes with the same token produce exactly one winner;
+    the loser follows the reuse path.
+    """
     settings = get_settings()
     check_origin(request)
     now = datetime.now(UTC)
@@ -217,38 +260,8 @@ async def perform_refresh(session: AsyncSession, request: Request) -> tuple[Toke
         raise APIError(401, "REFRESH_TOKEN_INVALID", "Refresh token is invalid.")
 
     if row.revoked:
-        # Reuse detection: a rotated-away token was replayed — revoke
-        # everything for this user and record the incident.
-        await session.execute(
-            update(RefreshToken)
-            .where(RefreshToken.user_id == row.user_id, RefreshToken.revoked.is_(False))
-            .values(revoked=True)
-        )
-        await session.commit()
-        loaded = (
-            await session.execute(
-                select(User, Role.name)
-                .join(Role, User.role_id == Role.id)
-                .where(User.id == row.user_id)
-            )
-        ).first()
-        actor_user_id, actor_username = row.user_id, "unknown"
-        if loaded:
-            actor_username = loaded[0].username
-        await _audit(
-            request,
-            action="auth.refresh_reuse",
-            outcome="FAILURE",
-            actor_user_id=actor_user_id,
-            actor_username=actor_username,
-            resource_id=actor_username,
-            details={"reason": "revoked_token_replayed"},
-        )
-        raise APIError(
-            401,
-            "REFRESH_TOKEN_REUSE",
-            "Refresh token reuse detected; all sessions have been revoked.",
-        )
+        # Reuse detection: a rotated-away token was replayed.
+        await _reuse_detected(session, request, row)
 
     if row.expires_at <= now:
         raise APIError(401, "REFRESH_TOKEN_EXPIRED", "Refresh token has expired.")
@@ -275,9 +288,42 @@ async def perform_refresh(session: AsyncSession, request: Request) -> tuple[Toke
         raise APIError(401, "REFRESH_TOKEN_INVALID", "Refresh token is invalid.")
 
     user, role_name = loaded
-    # Rotation: mark the presented token revoked and issue a fresh one.
-    row.revoked = True
+    # Claim the token atomically: only one concurrent request can flip
+    # revoked false -> true for this row; everyone else lost the race.
+    claimed = (
+        await session.execute(
+            update(RefreshToken)
+            .where(RefreshToken.id == row.id, RefreshToken.revoked.is_(False))
+            .values(revoked=True)
+            .returning(RefreshToken.id)
+        )
+    ).scalar_one_or_none()
+    if claimed is None:
+        # A concurrent request rotated this token first — treat as replay.
+        await _reuse_detected(session, request, row)
+
+    # Rotation: the presented token is now revoked (claimed above).
     new_raw = generate_refresh_token()
+    session.add(
+        RefreshToken(
+            user_id=user.id,
+            token_hash=hash_refresh_token(new_raw),
+            expires_at=now + timedelta(days=settings.refresh_token_days),
+        )
+    )
+    # Opportunistic cleanup: rows that expired or were revoked long ago.
+    await session.execute(
+        delete(RefreshToken).where(
+            (RefreshToken.revoked.is_(True) | (RefreshToken.expires_at < now)),
+            RefreshToken.created_at < now - timedelta(days=settings.refresh_token_days),
+        )
+    )
+    await session.commit()
+    access, expires_in = create_access_token(user_id=user.id, role=role_name)
+    return (
+        TokenResponse(access_token=access, expires_in=expires_in, user=_user_out(user, role_name)),
+        new_raw,
+    )
     session.add(
         RefreshToken(
             user_id=user.id,

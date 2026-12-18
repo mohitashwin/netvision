@@ -1,12 +1,15 @@
 """Shared fixtures.
 
-The HTTP client talks to the ASGI app in-process (no server needed). DB tests
-run against the local dev database: the seed is idempotent, so tests are safe
-to re-run, and every constraint test rolls its transaction back.
+Tests run against a DEDICATED test database (`netvision_test`): dropped,
+re-created from migrations and seeded once per session, then dropped again —
+the dev database (`netvision`) is never touched by tests. The HTTP client
+talks to the ASGI app in-process (no server needed).
 """
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -14,13 +17,132 @@ from pathlib import Path
 # pytest import mode.
 sys.path.insert(0, str(Path(__file__).parent))
 
-import httpx
-import pytest
-import pytest_asyncio
+# Point the whole process at the test database BEFORE any app settings,
+# engine or application module is loaded (load_dotenv never overrides
+# pre-set variables, so this wins over .env as well).
+os.environ["NV_DB_NAME"] = "netvision_test"
 
-from app.core.config import get_settings
-from app.db.session import get_sessionmaker
-from app.main import create_app
+import httpx  # noqa: E402
+import pytest  # noqa: E402
+import pytest_asyncio  # noqa: E402
+from sqlalchemy import create_engine, text  # noqa: E402
+from sqlalchemy.engine import Engine  # noqa: E402
+
+from app.core.config import get_settings, reset_settings_cache  # noqa: E402
+from app.db.session import (  # noqa: E402
+    get_engine,
+    get_sessionmaker,
+    reset_engine_cache,
+)
+
+reset_settings_cache()
+reset_engine_cache()
+
+from app.main import create_app  # noqa: E402
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+TEST_DB = "netvision_test"
+
+
+def _server_engine(user: str, password: str) -> Engine:
+    """Autocommit engine on `user`, pointed at the `postgres` database."""
+    s = get_settings()
+    url = s._url(user, password).rsplit("/", 1)[0] + "/postgres"
+    return create_engine(url, isolation_level="AUTOCOMMIT")
+
+
+def _admin_engine() -> Engine:
+    """DROP/CREATE engine: superuser when available, else the migration role.
+
+    `DROP DATABASE ... WITH (FORCE)` must terminate foreign backends, which
+    only a superuser (or pg_signal_backend) may do — the migration role
+    alone would fail if any app connection lingers.
+    """
+    superuser_password = os.environ.get("NV_SUPERUSER_PASSWORD")
+    if superuser_password:
+        return _server_engine(
+            os.environ.get("NV_SUPERUSER_USER", "netvision_superuser"), superuser_password
+        )
+    s = get_settings()
+    return _server_engine(s.migration_db_user, s.migration_db_password)
+
+
+def _grant_runtime_privileges() -> None:
+    """Replicate deploy/postgres/init/01_roles.sh for the freshly created DB.
+
+    The migration role owns the new database; default privileges make every
+    table/sequence it creates later visible to the runtime (app) role.
+    """
+    s = get_settings()
+    url = s._url(s.migration_db_user, s.migration_db_password).rsplit("/", 1)[0] + f"/{TEST_DB}"
+    grant_engine = create_engine(url, isolation_level="AUTOCOMMIT")
+    with grant_engine.connect() as conn:
+        conn.execute(text(f'GRANT CONNECT ON DATABASE "{TEST_DB}" TO "{s.db_user}"'))
+        conn.execute(text(f'GRANT USAGE ON SCHEMA public TO "{s.db_user}"'))
+        conn.execute(
+            text(
+                f'ALTER DEFAULT PRIVILEGES FOR ROLE "{s.migration_db_user}" IN SCHEMA public '
+                f'GRANT ALL ON TABLES TO "{s.db_user}"'
+            )
+        )
+        conn.execute(
+            text(
+                f'ALTER DEFAULT PRIVILEGES FOR ROLE "{s.migration_db_user}" IN SCHEMA public '
+                f'GRANT ALL ON SEQUENCES TO "{s.db_user}"'
+            )
+        )
+        conn.execute(
+            text(
+                f'ALTER DEFAULT PRIVILEGES FOR ROLE "{s.migration_db_user}" IN SCHEMA public '
+                f'GRANT USAGE ON SEQUENCES TO "{s.db_user}"'
+            )
+        )
+    grant_engine.dispose()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def test_database() -> None:
+    """Fresh empty test database, migrated to head; dropped after the session."""
+    engine = _admin_engine()
+    s = get_settings()
+    with engine.connect() as conn:
+        conn.execute(text(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)"))
+        conn.execute(text(f"CREATE DATABASE {TEST_DB}"))
+        # The superuser may have created it — the migration role must own the
+        # database so it owns `public` and may run DDL there.
+        conn.execute(text(f'ALTER DATABASE "{TEST_DB}" OWNER TO "{s.migration_db_user}"'))
+    engine.dispose()
+
+    _grant_runtime_privileges()
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=BACKEND_DIR,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert proc.returncode == 0, f"alembic upgrade failed:\n{proc.stdout}\n{proc.stderr}"
+
+    yield
+
+    # Dispose pooled connections first, then drop (FORCE kills stragglers).
+    reset_engine_cache()
+    engine = _admin_engine()
+    with engine.connect() as conn:
+        conn.execute(text(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)"))
+    engine.dispose()
+
+
+@pytest_asyncio.fixture(scope="session", autouse=True)
+async def test_database_seeded(test_database: None) -> None:
+    """Seed the full synthetic inventory once (roles, devices, links, ...)."""
+    from app.seed.run_seed import run_seed
+
+    result = await run_seed(demo_users=False)
+    assert result.validations, "seed validation produced no confirmation"
+    yield
+    await get_engine().dispose()
 
 
 @pytest_asyncio.fixture(scope="session")

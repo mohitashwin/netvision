@@ -396,8 +396,12 @@ async def test_login_window_ignores_failures_older_than_window(client, login, db
             )
         user = await _user(db, "windowuser")
         assert user.failed_attempts == 4
-        # Age the failures past the 15-minute observation window.
-        user.last_failed_at = datetime.now(UTC) - timedelta(minutes=16)
+        # Age the observation window past 15 minutes: the window is anchored
+        # at the FIRST counted failure (`login_window_started_at`), so both
+        # the anchor and the last-failure stamp must be aged.
+        aged = datetime.now(UTC) - timedelta(minutes=16)
+        user.last_failed_at = aged
+        user.login_window_started_at = aged
         await db.commit()
 
         r = await client.post(

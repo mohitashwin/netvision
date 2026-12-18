@@ -44,6 +44,8 @@ class User(Base):
     # Last failed-login timestamp: drives the FR-N8 observation window
     # (failures older than the window are ignored). Added in migration 0002.
     last_failed_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    # Anchors the failed-login observation window at the first counted failure.
+    login_window_started_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
     )
