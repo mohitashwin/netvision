@@ -81,6 +81,12 @@ class Settings(BaseSettings):
     # In production /metrics stays hidden unless explicitly published.
     metrics_public: bool = Field(default=False)
 
+    # --- Telemetry (Phase 5) ---
+    # Fixed sampling interval for synthetic telemetry (seconds).
+    telemetry_interval_seconds: int = Field(default=60)
+    # Raw samples older than this many days are eligible for retention/rollup.
+    telemetry_retention_days: int = Field(default=7)
+
     @field_validator("db_port")
     @classmethod
     def _port_range(cls, v: int) -> int:
@@ -108,6 +114,8 @@ class Settings(BaseSettings):
         "login_max_attempts",
         "login_window_minutes",
         "login_cooldown_minutes",
+        "telemetry_interval_seconds",
+        "telemetry_retention_days",
     )
     @classmethod
     def _positive(cls, v: int) -> int:
