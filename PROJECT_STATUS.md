@@ -62,7 +62,7 @@ backfill, retention job, GitHub push, OpsSphere change, Packet Tracer.
 | 13 | Tests: **61 total green** (auth 21, users 12, seed 10, health 5, rbac 7, config 4, migration 2) | `pytest -q` → `61 passed` 2026-12-18 |
 | 14 | Gates: pip check ✓ · ruff check ✓ · ruff format ✓ (48 files) · mypy ✓ (38 files) · alembic check ✓ · frontend `npm run build` ✓ + `eslint` ✓ | run 2026-12-18, all exit 0 |
 | 15 | Live API verification on 127.0.0.1:8001: 3 demo logins with correct roles, `/me` per role, admin `GET /users` 200 `total=3`, operator+viewer 403 `INSUFFICIENT_ROLE`, HttpOnly cookie set/cleared, `/healthz` `/readyz` `/metrics` 200 — **18/18 checks green** | httpx script against running server |
-| 16 | Five Phase 3 commits; total **14 local commits, no remote**; working tree clean | `git log`, `git remote -v` empty |
+| 16 | Five Phase 3 commits; total **15 local commits, no remote**; working tree clean | `git log`, `git remote -v` empty |
 
 **Not done in Phase 3 (by design):** no Phase 4 inventory/topology CRUD,
 no telemetry/alerts/analytics, no GitHub push, no OpsSphere/Packet Tracer
@@ -100,7 +100,7 @@ Phase 3 report).
 | Docker Desktop | Engine running; `netvision-postgres-1` on `127.0.0.1:5433`, volume `netvision_pgdata` |
 | Database | `netvision`: 27 devices, 50 interfaces, 13 VLANs, 16 subnets, 5 links, 3 roles, **3 users (admin/operator/viewer)**; DB size **9 726 kB** (Phase 2: 9 118 kB; growth = users + audit + refresh-token rows) |
 | Ports | backend **8001** (`python -m app.main`), frontend **5174**, Postgres **5433**, Prom **9091** reserved |
-| Git | local repo only, **14 commits, no remote**; identity `Mohit B <196936922+mohitashwin@users.noreply.github.com>` |
+| Git | local repo only, **15 commits, no remote**; identity `Mohit B <196936922+mohitashwin@users.noreply.github.com>` |
 | Secrets | `NV_JWT_SECRET` (64 hex) + `NV_DEMO_USER_PASSWORD` (36 hex) in gitignored `.env`; `.env.example` has CHANGE_ME placeholders only |
 | OpsSphere | untouched; Packet Tracer still not installed |
 
@@ -126,12 +126,12 @@ Phase 3 report).
 7. TypeScript still pinned to 6.0.3; Windows selector-loop deprecation
    unchanged (see Phase 2 limitations).
 
-## 9. Git history (local only, no remote — 14 commits)
+## 9. Git history (local only, no remote — 15 commits)
 
 | Commit | Contents |
 |---|---|
 | `abb6058` | Phase 1: six planning documents + `.gitignore` |
-| Phase 2 (7 commits) | backend foundation · schema+migration+seed · tests · compose/db · doc corrections · frontend scaffold · status update |
+| Phase 2 (8 commits) | backend foundation · schema+migration+seed · tests · compose/db · doc corrections · frontend scaffold · status update |
 | `7425104` | Auth dependencies: PyJWT + argon2-cffi, migration 0002 |
 | `23757dd` | Authentication core: argon2id, HS256 JWT, rotating refresh cookies, machine-readable errors |
 | `12f86f2` | User management and audit: CRUD, role-change revocation, last-admin lock, audit writer |
