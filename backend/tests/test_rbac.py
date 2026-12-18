@@ -71,6 +71,57 @@ async def test_role_endpoint_matrix(client: httpx.AsyncClient, login, demo_users
         assert me.json()["user"]["role"] == role
 
 
+async def test_inventory_endpoint_matrix(client: httpx.AsyncClient, login, demo_users_ready):
+    """Phase 4 endpoints: reads for every role, writes for operator+admin."""
+    tokens = {
+        "ADMIN": await login("admin"),
+        "NETWORK_OPERATOR": await login("operator"),
+        "VIEWER": await login("viewer"),
+    }
+    read_endpoints = [
+        ("GET", "/api/v1/devices", None),
+        ("GET", "/api/v1/interfaces", None),
+        ("GET", "/api/v1/locations", None),
+        ("GET", "/api/v1/vlans", None),
+        ("GET", "/api/v1/subnets", None),
+        ("GET", "/api/v1/links", None),
+        ("GET", "/api/v1/topology", None),
+    ]
+    write_endpoints = [
+        ("POST", "/api/v1/devices", {}),
+        ("PATCH", "/api/v1/devices/999999", {}),
+        ("DELETE", "/api/v1/devices/999999", None),
+        ("POST", "/api/v1/interfaces", {}),
+        ("DELETE", "/api/v1/interfaces/999999", None),
+        ("POST", "/api/v1/locations", {}),
+        ("DELETE", "/api/v1/locations/999999", None),
+        ("POST", "/api/v1/vlans", {}),
+        ("DELETE", "/api/v1/vlans/999999", None),
+        ("POST", "/api/v1/subnets", {}),
+        ("DELETE", "/api/v1/subnets/999999", None),
+        ("POST", "/api/v1/links", {}),
+        ("DELETE", "/api/v1/links/999999", None),
+    ]
+    for role, token in tokens.items():
+        for method, path, body in read_endpoints:
+            r = await client.request(method, path, json=body, headers=H(token))
+            assert r.status_code != 403, f"{role} forbidden on read: {method} {path}"
+            assert r.status_code in (200, 401), f"{role}: {method} {path} -> {r.status_code}"
+        for method, path, body in write_endpoints:
+            r = await client.request(method, path, json=body, headers=H(token))
+            if role == "VIEWER":
+                assert r.status_code == 403, (
+                    f"VIEWER should be forbidden: {method} {path} -> {r.status_code}"
+                )
+                assert r.json()["error"]["code"] == "INSUFFICIENT_ROLE"
+            else:
+                # ADMIN and NETWORK_OPERATOR hold inventory:write — never 403.
+                # (422/404 bodies prove the request passed the permission gate.)
+                assert r.status_code != 403, (
+                    f"{role} unexpectedly forbidden: {method} {path} -> {r.status_code}"
+                )
+
+
 async def test_unauthenticated_requests_get_401(client: httpx.AsyncClient, demo_users_ready):
     for method, path in [
         ("GET", "/api/v1/auth/me"),
@@ -78,6 +129,10 @@ async def test_unauthenticated_requests_get_401(client: httpx.AsyncClient, demo_
         ("POST", "/api/v1/users"),
         ("PATCH", "/api/v1/users/1"),
         ("DELETE", "/api/v1/users/1"),
+        ("GET", "/api/v1/devices"),
+        ("POST", "/api/v1/devices"),
+        ("GET", "/api/v1/topology"),
+        ("POST", "/api/v1/links"),
     ]:
         r = await client.request(method, path, json={})
         assert r.status_code == 401, f"{method} {path} -> {r.status_code}"
