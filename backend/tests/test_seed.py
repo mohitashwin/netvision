@@ -128,9 +128,9 @@ async def test_telemetry_duplicate_rejected_nulls_not_distinct(db: AsyncSession)
     """Two identical device-level samples (interface_id NULL) must collide."""
     r1 = (await db.execute(select(Device).where(Device.hostname == "HQ-R1"))).scalar_one()
     ts = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
-    db.add(TelemetrySample(device_id=r1.id, interface_id=None, ts=ts, cpu_percent=10.0))
+    db.add(TelemetrySample(device_id=r1.id, interface_id=None, recorded_at=ts, cpu_pct=10.0))
     await db.flush()
-    db.add(TelemetrySample(device_id=r1.id, interface_id=None, ts=ts, cpu_percent=11.0))
+    db.add(TelemetrySample(device_id=r1.id, interface_id=None, recorded_at=ts, cpu_pct=11.0))
     with pytest.raises(IntegrityError):
         await db.flush()
 
@@ -147,7 +147,7 @@ async def test_telemetry_interface_must_belong_to_device(db: AsyncSession):
         TelemetrySample(
             device_id=r1.id,
             interface_id=sw1_if.id,  # belongs to another device
-            ts=datetime(2026, 12, 17, 12, 1, tzinfo=UTC),
+            recorded_at=datetime(2026, 12, 17, 12, 1, tzinfo=UTC),
             latency_ms=5.0,
         )
     )
