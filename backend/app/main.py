@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
-import time
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from prometheus_client import Counter, Histogram
 
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
-from app.core.logging import configure_logging
+from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestIDMiddleware
+from app.core.scheduler import scheduler_loop
 from app.modules.alerts.router import alerts_router
 from app.modules.analytics.router import analytics_router
 from app.modules.auth.router import router as auth_router
@@ -29,17 +31,33 @@ from app.modules.simulation.router import simulation_router
 from app.modules.telemetry.router import telemetry_router
 from app.modules.users.router import router as users_router
 
-REQUESTS = Counter(
-    "netvision_http_requests_total",
-    "HTTP requests",
-    ["method", "path", "status"],
-)
-LATENCY = Histogram(
-    "netvision_http_request_duration_seconds",
-    "HTTP request latency",
-    ["method", "path"],
-    buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5),
-)
+logger = get_logger("netvision.main")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Start the background scheduler when `scheduler_enabled` (Phase 8).
+
+    Default is off, so tests (ASGI transport) and ad-hoc runs never start
+    it; enabled, it ticks on `scheduler_interval_seconds` and is cancelled
+    cleanly on shutdown.
+    """
+    settings = get_settings()
+    task: asyncio.Task[None] | None = None
+    if settings.scheduler_enabled:
+        task = asyncio.create_task(scheduler_loop())
+        app.state.scheduler_task = task
+        logger.info("scheduler_task_started", interval_seconds=settings.scheduler_interval_seconds)
+    else:
+        app.state.scheduler_task = None
+    try:
+        yield
+    finally:
+        if task is not None:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+            app.state.scheduler_task = None
 
 
 def create_app() -> FastAPI:
@@ -55,6 +73,7 @@ def create_app() -> FastAPI:
             "Enterprise network monitoring and analytics platform. "
             "All network telemetry in this application is SYNTHETIC."
         ),
+        lifespan=lifespan,
     )
     app.add_middleware(RequestIDMiddleware)
     # CORS: explicit allowlist; credentials (cookies) only from these origins.
@@ -66,16 +85,6 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     )
     register_exception_handlers(app)
-
-    @app.middleware("http")
-    async def _metrics(request: Request, call_next):  # type: ignore[no-untyped-def]
-        start = time.perf_counter()
-        response = await call_next(request)
-        route = request.scope.get("route")
-        path = getattr(route, "path", request.url.path)
-        REQUESTS.labels(request.method, path, str(response.status_code)).inc()
-        LATENCY.labels(request.method, path).observe(time.perf_counter() - start)
-        return response
 
     app.include_router(health_router)
     app.include_router(auth_router)
@@ -98,7 +107,7 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    # Dev entry point: `python -m app.main` (127.0.0.1:8001).
+    # Dev entry point: `python -m app.main` (bind_host:bind_port from env).
     # loop="none" is REQUIRED on Windows: uvicorn's default loop factory
     # returns ProactorEventLoop there, which psycopg's async mode rejects;
     # "none" defers to our selector policy set in app.core.config.
@@ -106,4 +115,5 @@ if __name__ == "__main__":
     # portable either way.
     import uvicorn
 
-    uvicorn.run(app, host="127.0.0.1", port=8001, loop="none")
+    settings = get_settings()
+    uvicorn.run(app, host=settings.bind_host, port=settings.bind_port, loop="none")

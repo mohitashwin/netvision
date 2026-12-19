@@ -35,7 +35,9 @@ async def test_metrics_exposes_http_counters(client: httpx.AsyncClient):
     assert r.headers["content-type"].startswith("text/plain")
     text = r.text
     assert "netvision_http_requests_total" in text
-    assert 'path="/healthz"' in text
+    # Phase 8: labels are route templates, never raw paths.
+    assert 'route="/healthz"' in text
+    assert "path=" not in text
 
 
 async def test_404_uses_uniform_error_envelope(client: httpx.AsyncClient):

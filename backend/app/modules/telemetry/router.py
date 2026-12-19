@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import APIError
+from app.core.metrics import TELEMETRY_SAMPLES_GENERATED
 from app.db.session import get_session
 from app.modules.alerts import engine as alerts_engine
 from app.modules.auth.dependencies import CurrentUser, require_permission
@@ -148,6 +149,8 @@ async def generate(
     # samples and alert transitions share ONE transaction (single commit).
     await alerts_engine.evaluate(session)
     await commit(session, code="TELEMETRY_INSERT_CONFLICT", message="Telemetry insert conflicted.")
+    # Phase 8: count ingested rows only after the transaction committed.
+    TELEMETRY_SAMPLES_GENERATED.labels(mode).inc(written)
     out = GenerateOut(
         mode=mode,
         ticks=body.ticks,

@@ -42,6 +42,19 @@ async def _purge_epochs(ticks: int) -> None:
     epochs = [datetime.fromtimestamp(_now_epoch(i), tz=UTC) for i in range(ticks)]
     async with get_sessionmaker()() as s:
         await s.execute(delete(TelemetrySample).where(TelemetrySample.recorded_at.in_(epochs)))
+        # Engine value_peak/severity/recovery assertions assume only THIS
+        # test's exact samples are breaching: drop every device-level latency
+        # row left inside the 1-hour evaluation horizon by earlier suites
+        # (Phase 5 degraded / link_failure generates). Interface-level rows
+        # and non-latency device rows (cpu etc.) are untouched. Callers purge
+        # BEFORE inserting their own samples.
+        await s.execute(
+            delete(TelemetrySample).where(
+                TelemetrySample.interface_id.is_(None),
+                TelemetrySample.latency_ms.is_not(None),
+                TelemetrySample.recorded_at >= datetime.now(UTC) - timedelta(seconds=3600),
+            )
+        )
         await s.commit()
 
 

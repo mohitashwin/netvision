@@ -142,14 +142,33 @@ flowchart TD
 - Deterministic: `seed = hash(global_seed, device_id, time_bucket)`; wall clock injected so
   tests can freeze time.
 - Writes in batches (one INSERT per cycle per metric group) to keep I/O bounded.
+- Optional alert-evaluation ticker (Phase 8): `NV_SCHEDULER_ENABLED=true` (alias
+  `SIMULATION_SCHEDULER_ENABLED`) starts the same engine pass on
+  `scheduler_interval_seconds` from FastAPI lifespan; **default off**, so tests and
+  ad-hoc runs never race the generate path. Docker Compose enables it.
 
 ### 6.3 Alert evaluation flow
 
 1. For each active rule, select samples in the evaluation window for its scope.
 2. Breach count ≥ `persistence_samples` → open (or update) alert for (rule, scope).
-3. Deduplication: partial unique index on `(rule_id, scope_key) WHERE status = 'OPEN'`.
-4. Recovery: below threshold for `recovery_window` → status `RECOVERED`, `resolved_at` set.
-5. Manual ack/resolve → actor recorded, audit row written.
+3. Deduplication: partial unique index on `fingerprint = rule_id:scope_key
+   WHERE status = 'OPEN'` — the database guarantees at most one OPEN row per
+   rule+scope.
+4. **ACKNOWLEDGED is still an active alert.** The engine updates the existing
+   row in place (`occurrence_count`, `value_peak`, `last_value`, escalation)
+   and never inserts a second row while one is active. The partial index only
+   covers `OPEN`, so this in-place rule is what prevents an ack from letting a
+   later breach open a duplicate event — acknowledgement records human
+   ownership (`acknowledged_by`/`acknowledged_at`), it does not silence an
+   ongoing breach.
+5. Severity escalates WARNING→CRITICAL on the active row and never
+   de-escalates.
+6. Recovery: `recovery_window_seconds` of clean samples → status `RECOVERED`
+   (applies to OPEN **and** ACKNOWLEDGED rows). `RESOLVED` and `RECOVERED`
+   are terminal: a later breach legitimately opens a NEW event — the old row
+   stays as history.
+7. Manual ack/resolve → actor recorded, audit row written; invalid
+   transitions → 409 (`ALERT_NOT_OPEN`, `ALERT_ALREADY_RESOLVED`).
 
 ### 6.4 Database interactions
 

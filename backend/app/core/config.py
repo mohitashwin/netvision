@@ -87,11 +87,21 @@ class Settings(BaseSettings):
     # Raw samples older than this many days are eligible for retention/rollup.
     telemetry_retention_days: int = Field(default=7)
 
-    @field_validator("db_port")
+    # --- Observability & scheduler (Phase 8) ---
+    # HTTP bind address for `python -m app.main` (containers use 0.0.0.0).
+    bind_host: str = Field(default="127.0.0.1")
+    bind_port: int = Field(default=8001)
+    # Background alert-evaluation ticker: OFF by default so tests and ad-hoc
+    # runs never race the in-process generate path. Also settable via the
+    # alias SIMULATION_SCHEDULER_ENABLED (translated above).
+    scheduler_enabled: bool = Field(default=False)
+    scheduler_interval_seconds: int = Field(default=60)
+
+    @field_validator("db_port", "bind_port")
     @classmethod
     def _port_range(cls, v: int) -> int:
         if not 1 <= v <= 65535:
-            raise ValueError("db_port must be between 1 and 65535")
+            raise ValueError("port must be between 1 and 65535")
         return v
 
     @field_validator("db_name", "db_user", "migration_db_user")
@@ -116,6 +126,7 @@ class Settings(BaseSettings):
         "login_cooldown_minutes",
         "telemetry_interval_seconds",
         "telemetry_retention_days",
+        "scheduler_interval_seconds",
     )
     @classmethod
     def _positive(cls, v: int) -> int:
@@ -163,8 +174,25 @@ class Settings(BaseSettings):
         )
 
 
+def _as_bool(value: str) -> bool:
+    """Explicit boolean parsing for the SIMULATION_SCHEDULER_ENABLED alias."""
+    lowered = value.strip().lower()
+    if lowered in ("1", "true", "yes", "on"):
+        return True
+    if lowered in ("0", "false", "no", "off", ""):
+        return False
+    raise ValueError(f"invalid boolean value for scheduler flag: {value!r}")
+
+
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
+    # Phase 8 alias: the brief's SIMULATION_SCHEDULER_ENABLED enables the
+    # scheduler when the canonical NV_SCHEDULER_ENABLED is not set (an
+    # explicit NV_ value always wins). Passed as an init kwarg so the
+    # environment itself is never mutated.
+    alias = os.environ.get("SIMULATION_SCHEDULER_ENABLED")
+    if alias is not None and "NV_SCHEDULER_ENABLED" not in os.environ:
+        return Settings(scheduler_enabled=_as_bool(alias))
     return Settings()
 
 

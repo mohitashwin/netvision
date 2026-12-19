@@ -49,6 +49,25 @@ async def _purge_generate_epochs(ticks: int) -> list[datetime]:
     return epochs
 
 
+async def _purge_recorded_range(start_iso: str, end_iso: str) -> None:
+    """Teardown: delete exactly the rows one generate call wrote.
+
+    Breaching rows (degraded 45-90 ms, link_failure 250-600 ms) would
+    otherwise linger inside later suites' alert evaluation windows and
+    skew value_peak / severity assertions (Phase 7 engine tests).
+    """
+    start = datetime.fromisoformat(start_iso)
+    end = datetime.fromisoformat(end_iso)
+    async with get_sessionmaker()() as s:
+        await s.execute(
+            delete(TelemetrySample).where(
+                TelemetrySample.recorded_at >= start,
+                TelemetrySample.recorded_at <= end,
+            )
+        )
+        await s.commit()
+
+
 def _ctx(mode: str, **kw) -> generator.GeneratorContext:
     return generator.GeneratorContext(mode=mode, **kw)
 
@@ -272,6 +291,9 @@ async def test_generate_degraded_mode_values(client, login, demo_users_ready):
     assert 45.0 <= row["latency_ms"] <= 90.0
     assert 0.5 <= row["packet_loss_pct"] <= 2.0
 
+    # Leak-free teardown: these rows would otherwise breach later alert rules.
+    await _purge_recorded_range(body["recorded_from"], body["recorded_to"])
+
 
 async def test_generate_rejects_out_of_range(client, login, demo_users_ready):
     token = await login("operator")
@@ -329,6 +351,10 @@ async def test_generate_uses_active_scenario(client, login, db, demo_users_ready
 
     stop = await client.post("/api/v1/simulation/scenarios/3/stop", headers=H(token))
     assert stop.status_code == 200
+
+    # Leak-free teardown: link_failure rows (250-600 ms latency) would
+    # otherwise sit inside later suites' alert evaluation windows.
+    await _purge_recorded_range(body["recorded_from"], body["recorded_to"])
 
 
 # ---------------------------------------------------------- read APIs -----
