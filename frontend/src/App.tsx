@@ -1,39 +1,48 @@
-import { useEffect, useState } from 'react'
-import './App.css'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { AuthProvider } from './auth/AuthContext'
+import { ProtectedRoute, PublicOnlyRoute } from './auth/ProtectedRoute'
+import { Layout } from './components/Layout'
+import { DashboardPage } from './pages/DashboardPage'
+import { DeviceDetailPage } from './pages/DeviceDetailPage'
+import { InventoryPage } from './pages/InventoryPage'
+import { LoginPage } from './pages/LoginPage'
+import { SimulationPage } from './pages/SimulationPage'
+import { TopologyPage } from './pages/TopologyPage'
 
-type ReadyState = 'checking' | 'ready' | 'backend-down'
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5_000,
+      retry: 1,
+      refetchIntervalInBackground: false, // polling pauses while the tab is hidden
+    },
+  },
+})
 
-function App() {
-  const [ready, setReady] = useState<ReadyState>('checking')
-
-  useEffect(() => {
-    let cancelled = false
-    fetch('/readyz')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then(() => {
-        if (!cancelled) setReady('ready')
-      })
-      .catch(() => {
-        if (!cancelled) setReady('backend-down')
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
+export default function App() {
   return (
-    <main className="nv-main">
-      <h1>NetVision</h1>
-      <p className="nv-tag">Enterprise network monitoring — synthetic telemetry lab</p>
-      <p className="nv-status" data-state={ready}>
-        API:{' '}
-        {ready === 'checking' && 'checking /readyz…'}
-        {ready === 'ready' && 'ready (database ok)'}
-        {ready === 'backend-down' && 'not reachable — start with python -m app.main'}
-      </p>
-      <p className="nv-phase">Phase 2 scaffold · full dashboard arrives in Phase 6</p>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<PublicOnlyRoute />}>
+              <Route path="/login" element={<LoginPage />} />
+            </Route>
+            <Route element={<ProtectedRoute />}>
+              <Route element={<Layout />}>
+                <Route index element={<Navigate to="/dashboard" replace />} />
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/topology" element={<TopologyPage />} />
+                <Route path="/inventory" element={<InventoryPage />} />
+                <Route path="/devices/:id" element={<DeviceDetailPage />} />
+                <Route path="/simulation" element={<SimulationPage />} />
+              </Route>
+            </Route>
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
   )
 }
-
-export default App
