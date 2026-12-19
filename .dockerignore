@@ -1,0 +1,10 @@
+# Repo-root build context hygiene (frontend image builds from the root).
+.git
+.venv
+**/__pycache__
+**/node_modules
+frontend/dist
+backend/tests
+backend/.pytest_cache
+backend/.mypy_cache
+backend/.ruff_cache

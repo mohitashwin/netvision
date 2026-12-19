@@ -1,0 +1,133 @@
+# NetVision CI — LOCAL ONLY. This repository has no remote; the workflow is
+# never pushed. It exists so the pipeline is reviewable and its YAML can be
+# validated offline (docker compose config, PyYAML, act, etc.).
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: netvision_superuser
+          POSTGRES_PASSWORD: ci-superuser-password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U netvision_superuser"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      NV_ENVIRONMENT: development
+      NV_LOG_LEVEL: INFO
+      NV_DB_HOST: 127.0.0.1
+      NV_DB_PORT: "5432"
+      NV_DB_NAME: netvision
+      NV_DB_USER: netvision_app
+      NV_DB_PASSWORD: ci-app-password-0123456789
+      NV_MIGRATION_DB_USER: netvision_migrator
+      NV_MIGRATION_DB_PASSWORD: ci-migrator-password-0123456789
+      NV_SUPERUSER_PASSWORD: ci-superuser-password
+      NV_SEED_DEMO_USERS: "true"
+      NV_DEMO_USER_PASSWORD: ci-demo-password-0123456789abcdef
+      NV_JWT_SECRET: ci-jwt-secret-0123456789abcdef0123456789abcdef
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Ruff lint
+        run: ruff check app tests
+
+      - name: Ruff format check
+        run: ruff format --check app tests
+
+      - name: Mypy
+        run: mypy app
+
+      - name: Provision roles (01_roles.sh is first-boot only)
+        run: |
+          CID=$(docker ps -q --filter "ancestor=postgres:17-alpine" | head -n1)
+          docker exec -i \
+            -e NV_DB_NAME="$NV_DB_NAME" \
+            -e NV_DB_USER="$NV_DB_USER" \
+            -e NV_DB_PASSWORD="$NV_DB_PASSWORD" \
+            -e NV_MIGRATION_DB_USER="$NV_MIGRATION_DB_USER" \
+            -e NV_MIGRATION_DB_PASSWORD="$NV_MIGRATION_DB_PASSWORD" \
+            "$CID" sh -s < ../deploy/postgres/init/01_roles.sh
+
+      - name: Alembic upgrade + drift check
+        run: |
+          alembic upgrade head
+          alembic check
+
+      - name: Pytest (includes migration upgrade/downgrade roundtrip)
+        run: pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      # Dummy interpolation values: this job only validates/builds, never runs.
+      NV_SUPERUSER_PASSWORD: ci-superuser-password
+      NV_DB_NAME: netvision
+      NV_DB_USER: netvision_app
+      NV_DB_PASSWORD: ci-app-password-0123456789
+      NV_MIGRATION_DB_USER: netvision_migrator
+      NV_MIGRATION_DB_PASSWORD: ci-migrator-password-0123456789
+      NV_JWT_SECRET: ci-jwt-secret-0123456789abcdef0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate compose file
+        run: docker compose config --quiet
+
+      - name: Build images (no push)
+        run: docker compose build

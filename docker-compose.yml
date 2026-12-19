@@ -1,9 +1,15 @@
-# NetVision development database — Compose project "netvision".
-# Isolated from OpsSphere: own project name, volume, credentials and port.
+# NetVision full stack — Compose project "netvision".
+# Isolated from OpsSphere: own project name, volumes, credentials and ports.
+#
+# Host ports (all loopback-bound):
+#   frontend   127.0.0.1:8089 -> 8080  (nginx; 8088 is OpsSphere's UI)
+#   backend    127.0.0.1:8001 -> 8001  (stop the dev server first)
+#   db         127.0.0.1:5433 -> 5432
+#   prometheus 127.0.0.1:9091 -> 9090  (9090 is OpsSphere's Prometheus)
 name: netvision
 
 services:
-  postgres:
+  db:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -29,6 +35,82 @@ services:
       retries: 12
       start_period: 10s
 
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      # Stack runs with production semantics: JSON access logs, /metrics
+      # exposed only because NV_METRICS_PUBLIC=true (internal network).
+      NV_ENVIRONMENT: production
+      NV_LOG_LEVEL: ${NV_LOG_LEVEL:-INFO}
+      # Compose-internal hostname — NOT the host's 127.0.0.1.
+      NV_DB_HOST: db
+      NV_DB_PORT: "5432"
+      NV_DB_NAME: ${NV_DB_NAME:?set NV_DB_NAME in .env}
+      NV_DB_USER: ${NV_DB_USER:?set NV_DB_USER in .env}
+      NV_DB_PASSWORD: ${NV_DB_PASSWORD:?set NV_DB_PASSWORD in .env}
+      NV_MIGRATION_DB_USER: ${NV_MIGRATION_DB_USER:?set NV_MIGRATION_DB_USER in .env}
+      NV_MIGRATION_DB_PASSWORD: ${NV_MIGRATION_DB_PASSWORD:?set NV_MIGRATION_DB_PASSWORD in .env}
+      NV_JWT_SECRET: ${NV_JWT_SECRET:?set NV_JWT_SECRET in .env}
+      NV_SEED_DEMO_USERS: ${NV_SEED_DEMO_USERS:-false}
+      NV_DEMO_USER_PASSWORD: ${NV_DEMO_USER_PASSWORD:-}
+      # Container bind (local dev default stays 127.0.0.1 on the host).
+      NV_BIND_HOST: 0.0.0.0
+      NV_BIND_PORT: "8001"
+      # Phase 8: background alert evaluation runs inside the stack.
+      NV_SCHEDULER_ENABLED: "true"
+      NV_SCHEDULER_INTERVAL_SECONDS: ${NV_SCHEDULER_INTERVAL_SECONDS:-60}
+      # Prometheus scrapes /metrics on the compose network.
+      NV_METRICS_PUBLIC: "true"
+    # Non-destructive startup: alembic is idempotent on an up-to-date volume.
+    command: ["sh", "-c", "alembic upgrade head && exec python -m app.main"]
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s # first boot runs migrations + optional demo seed
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8089:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    ports:
+      - "127.0.0.1:9091:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - netvision_prometheus:/prometheus
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   netvision_pgdata:
     name: netvision_pgdata # NetVision-specific; never shared with OpsSphere
+  netvision_prometheus:
+    name: netvision_prometheus

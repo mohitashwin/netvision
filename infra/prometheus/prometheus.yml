@@ -1,0 +1,13 @@
+# NetVision Prometheus — scrapes the backend's /metrics endpoint.
+# Internal to the compose network only; the host UI is bound to
+# 127.0.0.1:9091 because port 9090 is occupied by OpsSphere's Prometheus
+# on this machine.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: netvision-backend
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["backend:8001"]
