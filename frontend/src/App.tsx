@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './auth/AuthContext'
 import { ProtectedRoute, PublicOnlyRoute } from './auth/ProtectedRoute'
 import { Layout } from './components/Layout'
+import { AlertsPage } from './pages/AlertsPage'
+import { AnalyticsPage } from './pages/AnalyticsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DeviceDetailPage } from './pages/DeviceDetailPage'
 import { InventoryPage } from './pages/InventoryPage'
@@ -36,6 +38,8 @@ export default function App() {
                 <Route path="/topology" element={<TopologyPage />} />
                 <Route path="/inventory" element={<InventoryPage />} />
                 <Route path="/devices/:id" element={<DeviceDetailPage />} />
+                <Route path="/alerts" element={<AlertsPage />} />
+                <Route path="/analytics" element={<AnalyticsPage />} />
                 <Route path="/simulation" element={<SimulationPage />} />
               </Route>
             </Route>

@@ -246,3 +246,136 @@ export interface Scenario {
   ended_at: string | null
   started_by: number | null
 }
+
+// --- alerts (Phase 7) -------------------------------------------------------
+
+export type AlertSeverity = 'WARNING' | 'CRITICAL'
+export type AlertStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RECOVERED' | 'RESOLVED'
+export type AlertScopeType = 'GLOBAL' | 'DEVICE_TYPE' | 'DEVICE' | 'INTERFACE'
+export type AlertComparator = 'GT' | 'LT'
+
+export interface AlertRule {
+  id: number
+  name: string
+  metric: string
+  scope_type: AlertScopeType
+  scope_ref: string | null
+  comparator: AlertComparator
+  warning_threshold: number
+  critical_threshold: number
+  evaluation_window_seconds: number
+  persistence_samples: number
+  recovery_window_seconds: number
+  enabled: boolean
+  created_by: number
+  created_at: string
+  updated_at: string
+}
+
+export interface AlertEvent {
+  id: number
+  rule_id: number
+  rule_name: string | null
+  scope_key: string
+  fingerprint: string
+  device_id: number | null
+  interface_id: number | null
+  severity: AlertSeverity
+  status: AlertStatus
+  opened_at: string
+  last_seen_at: string
+  acknowledged_at: string | null
+  acknowledged_by: number | null
+  recovered_at: string | null
+  resolved_at: string | null
+  resolved_by: number | null
+  occurrence_count: number
+  value_at_open: number | null
+  value_peak: number | null
+  last_value: number | null
+  message: string | null
+  comment: string | null
+}
+
+export interface AlertTransition {
+  event: AlertEvent
+  transition: string
+}
+
+// --- analytics (Phase 7) ----------------------------------------------------
+
+export interface AvailabilityItem {
+  device_id: number
+  hostname: string
+  availability_pct: number | null
+  coverage_pct: number
+  buckets_covered: number
+  buckets_total: number
+  interface_samples: number
+}
+
+export interface AvailabilitySection {
+  basis: string
+  bucket_seconds: number
+  items: AvailabilityItem[]
+}
+
+export interface TrendBucket {
+  bucket_start: string
+  avg_latency_ms: number | null
+  avg_packet_loss_pct: number | null
+  samples: number
+}
+
+export interface TrendsSection {
+  basis: string
+  bucket_seconds: number
+  items: TrendBucket[]
+}
+
+export interface TopInterface {
+  interface_id: number
+  name: string
+  device_id: number
+  hostname: string
+  avg_util_pct: number
+  max_util_pct: number
+  samples: number
+}
+
+export interface TopInterfacesSection {
+  basis: string
+  items: TopInterface[]
+}
+
+export interface FlappingDevice {
+  device_id: number
+  hostname: string
+  events: number
+  critical: number
+  warning: number
+}
+
+export interface FlappingSection {
+  basis: string
+  items: FlappingDevice[]
+}
+
+export interface MttrSection {
+  basis: string
+  sample_size: number
+  mttr_seconds: number | null
+  note: string | null
+}
+
+export interface AnalyticsOverview {
+  window_from: string
+  window_to: string
+  interval_seconds: number
+  availability: AvailabilitySection
+  trends: TrendsSection
+  top_interfaces: TopInterfacesSection
+  flapping: FlappingSection
+  mttr: MttrSection
+  source: string
+}

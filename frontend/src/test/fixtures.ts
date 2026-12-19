@@ -1,5 +1,8 @@
 /** Shared API fixtures for frontend tests. */
 import type {
+  AlertEvent,
+  AlertRule,
+  AnalyticsOverview,
   Device,
   Page,
   Sample,
@@ -159,4 +162,130 @@ export const fixtureTopology: TopologyResponse = {
   subnets: [],
   locations: [{ id: 1, code: 'DC1', name: 'Datacenter 1', type: 'SITE', parent_id: null }],
   summary: { nodes: 2, edges: 1, vlans: 0, subnets: 0, isolated_devices: 0 },
+}
+
+// --- alerts (Phase 7) --------------------------------------------------------
+
+export function makeAlertRule(overrides: Partial<AlertRule> = {}): AlertRule {
+  return {
+    id: 1,
+    name: 'high cpu',
+    metric: 'cpu_pct',
+    scope_type: 'DEVICE',
+    scope_ref: '1',
+    comparator: 'GT',
+    warning_threshold: 80,
+    critical_threshold: 95,
+    evaluation_window_seconds: 300,
+    persistence_samples: 3,
+    recovery_window_seconds: 600,
+    enabled: true,
+    created_by: 2,
+    created_at: '2026-12-18T00:00:00Z',
+    updated_at: '2026-12-18T00:00:00Z',
+    ...overrides,
+  }
+}
+
+export function makeAlertEvent(overrides: Partial<AlertEvent> = {}): AlertEvent {
+  return {
+    id: 10,
+    rule_id: 1,
+    rule_name: 'high cpu',
+    scope_key: 'device:1',
+    fingerprint: '1:device:1',
+    device_id: 1,
+    interface_id: null,
+    severity: 'WARNING',
+    status: 'OPEN',
+    opened_at: '2026-12-18T01:00:00Z',
+    last_seen_at: '2026-12-18T01:10:00Z',
+    acknowledged_at: null,
+    acknowledged_by: null,
+    recovered_at: null,
+    resolved_at: null,
+    resolved_by: null,
+    occurrence_count: 4,
+    value_at_open: 81.2,
+    value_peak: 96.4,
+    last_value: 96.4,
+    message: 'cpu_pct 96.4 > 80 on device:1',
+    comment: null,
+    ...overrides,
+  }
+}
+
+// --- analytics (Phase 7) -----------------------------------------------------
+
+export const fixtureOverview: AnalyticsOverview = {
+  window_from: '2026-12-18T00:00:00Z',
+  window_to: '2026-12-18T02:00:00Z',
+  interval_seconds: 600,
+  availability: {
+    basis: '100 * interface_up=True samples / interface samples; NULL without evidence',
+    bucket_seconds: 600,
+    items: [
+      {
+        device_id: 1,
+        hostname: 'core-sw1',
+        availability_pct: null, // no evidence — must render as missing, never 0%
+        coverage_pct: 20,
+        buckets_covered: 12,
+        buckets_total: 60,
+        interface_samples: 0,
+      },
+      {
+        device_id: 2,
+        hostname: 'agg-sw2',
+        availability_pct: 100,
+        coverage_pct: 40,
+        buckets_covered: 24,
+        buckets_total: 60,
+        interface_samples: 6,
+      },
+    ],
+  },
+  trends: {
+    basis: 'AVG over device-level samples per bucket',
+    bucket_seconds: 600,
+    items: [
+      {
+        bucket_start: '2026-12-18T00:00:00Z',
+        avg_latency_ms: 5.2,
+        avg_packet_loss_pct: 0.1,
+        samples: 3,
+      },
+      {
+        bucket_start: '2026-12-18T00:10:00Z',
+        avg_latency_ms: null,
+        avg_packet_loss_pct: null,
+        samples: 0,
+      },
+    ],
+  },
+  top_interfaces: {
+    basis: 'AVG(bandwidth_util_pct) over window, top 10 desc',
+    items: [
+      {
+        interface_id: 5,
+        name: 'eth0',
+        device_id: 1,
+        hostname: 'core-sw1',
+        avg_util_pct: 78.5,
+        max_util_pct: 92,
+        samples: 6,
+      },
+    ],
+  },
+  flapping: {
+    basis: 'Alert events opened per device in window',
+    items: [{ device_id: 3, hostname: 'edge-r1', events: 7, critical: 2, warning: 5 }],
+  },
+  mttr: {
+    basis: 'AVG(COALESCE(resolved_at, recovered_at) - opened_at) in seconds',
+    sample_size: 0,
+    mttr_seconds: null,
+    note: 'No completed incidents in this window.',
+  },
+  source: 'synthetic',
 }

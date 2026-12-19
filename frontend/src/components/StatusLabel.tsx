@@ -12,6 +12,13 @@ const STATUS_MAP: Record<string, { symbol: string; cls: string }> = {
   TESTING: { symbol: '◐', cls: 'warn' },
   MAINTENANCE: { symbol: '◆', cls: 'info' },
   DECOMMISSIONED: { symbol: '✕', cls: 'muted' },
+  // Alerts (Phase 7)
+  WARNING: { symbol: '▲', cls: 'warn' },
+  CRITICAL: { symbol: '■', cls: 'bad' },
+  OPEN: { symbol: '■', cls: 'bad' },
+  ACKNOWLEDGED: { symbol: '◐', cls: 'warn' },
+  RECOVERED: { symbol: '●', cls: 'info' },
+  RESOLVED: { symbol: '●', cls: 'ok' },
 }
 
 export function StatusLabel({ status }: { status: string }) {

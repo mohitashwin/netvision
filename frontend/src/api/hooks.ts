@@ -2,6 +2,10 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
 import { apiFetch } from './client'
 import type {
+  AlertEvent,
+  AlertRule,
+  AlertTransition,
+  AnalyticsOverview,
   Device,
   GenerateRequest,
   GenerateResult,
@@ -21,6 +25,7 @@ export type QueryKey = readonly unknown[]
 
 export const qk = {
   devices: (params: Record<string, unknown>) => ['devices', params] as const,
+  device: (id: number) => ['devices', 'byId', id] as const,
   interfaces: (params: Record<string, unknown>) => ['interfaces', params] as const,
   vlans: (params: Record<string, unknown>) => ['vlans', params] as const,
   subnets: (params: Record<string, unknown>) => ['subnets', params] as const,
@@ -33,6 +38,10 @@ export const qk = {
   interfaceSeries: (id: number, params: Record<string, unknown>) =>
     ['telemetry', 'interfaces', id, params] as const,
   scenarios: (params: Record<string, unknown>) => ['simulation', 'scenarios', params] as const,
+  alertRules: (params: Record<string, unknown>) => ['alerts', 'rules', params] as const,
+  alertEvents: (params: Record<string, unknown>) => ['alerts', 'events', params] as const,
+  analyticsOverview: (params: Record<string, unknown>) =>
+    ['analytics', 'overview', params] as const,
 } as const
 
 function qs(params: Record<string, unknown>): string {
@@ -200,7 +209,84 @@ export function useGenerate() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['telemetry'] })
       qc.invalidateQueries({ queryKey: ['devices'] })
+      qc.invalidateQueries({ queryKey: ['alerts'] })
+      qc.invalidateQueries({ queryKey: ['analytics'] })
     },
+  })
+}
+
+// --- single device ------------------------------------------------------------
+
+export function useDevice(id: number | null) {
+  return useQuery({
+    queryKey: qk.device(id ?? 0),
+    queryFn: () => apiFetch<Device>(`/api/v1/devices/${id}`),
+    enabled: id !== null && Number.isFinite(id),
+  })
+}
+
+// --- alerts (Phase 7) ---------------------------------------------------------
+
+export function useAlertRules(
+  params: Record<string, unknown> = {},
+  options?: Partial<UseQueryOptions<Page<AlertRule>>>,
+) {
+  return useQuery({
+    queryKey: qk.alertRules(params),
+    queryFn: () => apiFetch<Page<AlertRule>>(`/api/v1/alerts/rules${qs(params)}`),
+    ...options,
+  })
+}
+
+export function useAlertEvents(
+  params: Record<string, unknown> = {},
+  options?: Partial<UseQueryOptions<Page<AlertEvent>>>,
+) {
+  return useQuery({
+    queryKey: qk.alertEvents(params),
+    queryFn: () => apiFetch<Page<AlertEvent>>(`/api/v1/alerts/events${qs(params)}`),
+    ...options,
+  })
+}
+
+export function usePatchAlertRule() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: number; patch: Record<string, unknown> }) =>
+      apiFetch<AlertRule>(`/api/v1/alerts/rules/${id}`, { method: 'PATCH', body: patch }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['alerts'] }),
+  })
+}
+
+function useTransition(path: 'acknowledge' | 'resolve') {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (eventId: number) =>
+      apiFetch<AlertTransition>(`/api/v1/alerts/events/${eventId}/${path}`, {
+        method: 'POST',
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['alerts'] }),
+  })
+}
+
+export function useAcknowledgeEvent() {
+  return useTransition('acknowledge')
+}
+
+export function useResolveEvent() {
+  return useTransition('resolve')
+}
+
+// --- analytics (Phase 7) ------------------------------------------------------
+
+export function useAnalyticsOverview(
+  params: { from?: string; to?: string },
+  options?: Partial<UseQueryOptions<AnalyticsOverview>>,
+) {
+  return useQuery({
+    queryKey: qk.analyticsOverview(params),
+    queryFn: () => apiFetch<AnalyticsOverview>(`/api/v1/analytics/overview${qs(params)}`),
+    ...options,
   })
 }
 

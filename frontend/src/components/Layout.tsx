@@ -31,6 +31,8 @@ export function Layout() {
           <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/topology">Topology</NavLink>
           <NavLink to="/inventory">Inventory</NavLink>
+          <NavLink to="/alerts">Alerts</NavLink>
+          <NavLink to="/analytics">Analytics</NavLink>
           {canMutate && <NavLink to="/simulation">Simulation</NavLink>}
         </nav>
         <div className="nv-user">

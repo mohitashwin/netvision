@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import {
+  useDevice,
   useDeviceSeries,
-  useDevices,
   useInterfaceSeries,
   useInterfaces,
 } from '../api/hooks'
@@ -58,8 +58,8 @@ export function DeviceDetailPage() {
   const { id } = useParams()
   const deviceId = Number(id)
 
-  const devicesQuery = useDevices({ page_size: 100 })
-  const device = devicesQuery.data?.items.find((d) => d.id === deviceId) ?? null
+  const deviceQuery = useDevice(Number.isFinite(deviceId) ? deviceId : null)
+  const device = deviceQuery.data ?? null
 
   const [form, setForm] = useState<WindowForm>({ from: '', to: '', interval: '' })
   const [applied, setApplied] = useState<WindowForm>({ from: '', to: '', interval: '' })
@@ -88,11 +88,22 @@ export function DeviceDetailPage() {
 
   const [openInterface, setOpenInterface] = useState<number | null>(null)
 
-  if (devicesQuery.isPending) {
+  if (deviceQuery.isPending) {
     return (
       <p role="status" className="nv-muted">
         Loading device…
       </p>
+    )
+  }
+  if (deviceQuery.error) {
+    return (
+      <section>
+        <h1>Device not found</h1>
+        <ErrorPanel
+          error={deviceQuery.error}
+          hint="The device id may not exist in inventory (404 DEVICE_NOT_FOUND)."
+        />
+      </section>
     )
   }
   if (!device) {
@@ -114,7 +125,7 @@ export function DeviceDetailPage() {
         </span>
       </header>
 
-      <ErrorPanel error={devicesQuery.error} />
+      <ErrorPanel error={deviceQuery.error} />
 
       <dl className="nv-meta-grid">
         <dt>Location</dt>
