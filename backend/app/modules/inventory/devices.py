@@ -135,6 +135,11 @@ async def list_devices(
     return DeviceList(items=[_out(r) for r in rows], page=page, page_size=page_size, total=total)
 
 
+async def get_device(session: AsyncSession, device_pk: int) -> DeviceOut:
+    """Single device (Phase 7: `/devices/{id}` — the detail page's lookup)."""
+    return _out(await _get(session, device_pk))
+
+
 async def create_device(
     session: AsyncSession, request: Request, body: DeviceCreate, actor: CurrentUser
 ) -> DeviceOut:

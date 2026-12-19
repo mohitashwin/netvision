@@ -12,6 +12,8 @@ from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestIDMiddleware
+from app.modules.alerts.router import alerts_router
+from app.modules.analytics.router import analytics_router
 from app.modules.auth.router import router as auth_router
 from app.modules.health.router import router as health_router
 from app.modules.inventory.routers import (
@@ -48,7 +50,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="NetVision API",
-        version="0.5.0",
+        version="0.6.0",
         description=(
             "Enterprise network monitoring and analytics platform. "
             "All network telemetry in this application is SYNTHETIC."
@@ -87,6 +89,8 @@ def create_app() -> FastAPI:
     app.include_router(topology_router)
     app.include_router(simulation_router)
     app.include_router(telemetry_router)
+    app.include_router(alerts_router)
+    app.include_router(analytics_router)
     return app
 
 

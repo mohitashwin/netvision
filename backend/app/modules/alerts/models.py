@@ -72,24 +72,34 @@ class AlertRule(Base):
 class AlertEvent(Base):
     __tablename__ = "alert_events"
     __table_args__ = (
-        # Deduplication guarantee (DATABASE_DESIGN §6): at most ONE open alert
-        # per (rule, scope). Repeated breaching samples update that row.
+        # Deduplication guarantee (Phase 7 brief): fingerprint =
+        # (rule_id, target_type, target_id) — at most ONE open alert per
+        # fingerprint. Repeated breaching samples update that row.
         Index(
-            "uq_alert_events_open",
-            "rule_id",
-            "scope_key",
+            "uq_alert_events_open_fingerprint",
+            "fingerprint",
             unique=True,
             postgresql_where=text("status = 'OPEN'"),
         ),
+        Index("ix_alert_events_fingerprint", "fingerprint"),
         CheckConstraint(f"severity IN {SEVERITIES}", name="severity"),
         CheckConstraint(f"status IN {ALERT_STATUS}", name="status"),
         CheckConstraint("occurrence_count > 0", name="occurrence_positive"),
         CheckConstraint(
             "resolved_at IS NULL OR resolved_at >= opened_at", name="resolved_after_opened"
         ),
+        CheckConstraint(
+            "acknowledged_at IS NULL OR acknowledged_at >= opened_at",
+            name="acknowledged_after_opened",
+        ),
+        CheckConstraint(
+            "recovered_at IS NULL OR recovered_at >= opened_at",
+            name="recovered_after_opened",
+        ),
         Index("ix_alert_events_status_severity", "status", "severity"),
         Index("ix_alert_events_device_opened", "device_id", text("opened_at DESC")),
         Index("ix_alert_events_rule_id", "rule_id"),
+        Index("ix_alert_events_interface_id", "interface_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -101,9 +111,17 @@ class AlertEvent(Base):
         nullable=False,
     )
     scope_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    # rule_id || ':' || scope_key — set by the engine on every insert.
+    fingerprint: Mapped[str] = mapped_column(String(96), nullable=False)
     device_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("devices.id", ondelete="RESTRICT", name="fk_alert_events_device_id_devices"),
+    )
+    interface_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey(
+            "interfaces.id", ondelete="SET NULL", name="fk_alert_events_interface_id_interfaces"
+        ),
     )
     severity: Mapped[str] = mapped_column(String(16), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="OPEN")
@@ -113,10 +131,16 @@ class AlertEvent(Base):
     last_seen_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
     )
+    acknowledged_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    recovered_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     resolved_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     occurrence_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1)
     value_at_open: Mapped[float | None] = mapped_column()
     value_peak: Mapped[float | None] = mapped_column()
+    # Latest breaching value observed by the engine (updated on re- breach).
+    last_value: Mapped[float | None] = mapped_column()
+    # Generated human-readable alert text (not the operator's `comment`).
+    message: Mapped[str | None] = mapped_column(Text)
     acknowledged_by: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("users.id", ondelete="SET NULL", name="fk_alert_events_acknowledged_by_users"),

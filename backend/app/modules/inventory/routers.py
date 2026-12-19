@@ -86,6 +86,15 @@ async def list_devices(
     )
 
 
+@devices_router.get("/{device_id}", response_model=DeviceOut)
+async def get_device(
+    device_id: int,
+    _: CurrentUser = Depends(can_read),
+    session: AsyncSession = Depends(get_session),
+) -> DeviceOut:
+    return await devices.get_device(session, device_id)
+
+
 @devices_router.post("", response_model=DeviceOut, status_code=201)
 async def create_device(
     body: DeviceCreate,
