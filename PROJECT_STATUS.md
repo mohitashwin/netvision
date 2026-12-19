@@ -6,21 +6,23 @@
 
 ## 1. Current phase
 
-**Phase 6 — Frontend dashboard, topology & telemetry UI — COMPLETE (code +
-tests + build + live verification), awaiting user approval to begin Phase 7
-(alerting, analytics & hardening).** The React SPA now covers login/session,
-role-aware shell, dashboard KPIs/charts, React Flow topology, inventory
-tables, device/interface telemetry windows and simulation controls, all
-consuming the existing Phase 3–5 APIs with zero backend changes. Packet
-Tracer remains NOT installed; a **Synthetic Simulation** badge appears on all
-telemetry views. Alert evaluation/dedup/ack/MTTR UI stays deferred to Phase 7.
+**Phase 7 — Alerting, analytics & hardening — COMPLETE (backend + frontend +
+tests + gates + live verification), awaiting user approval to begin Phase 8
+(Docker Compose polish, Prometheus, GitHub Actions).** Threshold alert rules
+with a dedup/escalation/recovery evaluation engine run inside the telemetry
+generate transaction; ack/resolve enforce 409 state transitions; a read-only
+analytics overview reports availability/coverage, latency-loss trends, top
+interfaces, flapping and MTTR with null-instead-of-zero semantics; the React
+SPA gained `/alerts` and `/analytics` with viewer gating and ErrorPanel
+surfacing of 403/409. Packet Tracer remains NOT installed; the Synthetic
+Simulation badge covers all telemetry-derived views.
 
 ## 2. Completed tasks (Phase 1)
 
 | # | Task | Evidence |
 |---|---|---|
 | 1 | Workspace verified: `repository root (local path redacted)` exists and is empty | `Get-Location` + directory listing 2026-12-17 |
-| 2 | Read-only environment audit (OS, Python, Node, Docker, Git, PG, WSL, ports, disk, Packet Tracer) | §9 below |
+| 2 | Read-only environment audit (OS, Python, Node, Docker, Git, PG, WSL, ports, disk, Packet Tracer) | §10 below |
 | 3 | OpsSphere presence confirmed read-only; **no modification performed** | dir listing only; port 8088 not listening |
 | 4 | Version compatibility research for Python 3.15 + FastAPI/Pydantic/SQLAlchemy, and frontend stack | sources dated 2026-12-17, ARCHITECTURE §12 |
 | 5–10 | Six planning documents written (`REQUIREMENTS`, `ARCHITECTURE`, `DATABASE_DESIGN`, `NETWORK_DESIGN`, `ROADMAP`, `PROJECT_STATUS`) | files exist; commit `abb6058` |
@@ -29,7 +31,7 @@ telemetry views. Alert evaluation/dedup/ack/MTTR UI stays deferred to Phase 7.
 
 | # | Task | Evidence |
 |---|---|---|
-| 1 | Git repo with `.gitignore`; local-only identity; **no remote** | `git log` (see §11) |
+| 1 | Git repo with `.gitignore`; local-only identity; **no remote** | `git log` (see §13) |
 | 2 | `.venv` (Python 3.15.2) + approved dependency install; `pip check` clean | `No broken requirements found` |
 | 3 | `backend/requirements.lock.txt` — exact pins + SAC pure-wheel notes | file exists |
 | 4 | FastAPI app factory: config, structured logging, error envelope, request-id middleware, `/healthz` `/readyz` `/metrics` | live evidence (Phase 2 report) |
@@ -83,11 +85,11 @@ changes, no frontend auth UI (backend-only phase per ROADMAP).
 | 4 | Seven API routers registered (`/devices` `/interfaces` `/locations` `/vlans` `/subnets` `/links` `/topology`), app version 0.4.0; seed expanded to **71 interfaces + 26 links** (was 50/5), invariant check passes | commit `c72d18e`; `run_seed` JSON `all inventory invariants OK` |
 | 5 | RBAC unchanged: reads need `inventory:read`/`topology:read`, writes `inventory:write`; new endpoint matrix test (7 reads × all roles, 13 writes × VIEWER 403 / ADMIN+OPERATOR never 403); no permission expansion | `test_rbac.py` |
 | 6 | Tests: **96 total green** (61 Phase 3 + 35 new: devices 2, interfaces 2, locations+vlans 4, subnets+links 4, topology 6, regressions 8, RBAC +9) | `pytest -q` → `96 passed` 2026-12-18 |
-| 7 | Quality gates: ruff check ✓ · ruff format ✓ (65 files) · pytest **96 passed** ✓ · alembic check ✓ · pip check ✓ · eslint ✓; **mypy ✓ (49 files) earlier on the same final code**, then late in the session Smart App Control began blocking mypy's `librt` DLL and rolldown's `.node` (frontend build) — host-policy issue, never worked around (see §10.1–2) | run 2026-12-18 |
+| 7 | Quality gates: ruff check ✓ · ruff format ✓ (65 files) · pytest **96 passed** ✓ · alembic check ✓ · pip check ✓ · eslint ✓; **mypy ✓ (49 files) earlier on the same final code**, then late in the session Smart App Control began blocking mypy's `librt` DLL and rolldown's `.node` (frontend build) — host-policy issue, never worked around (see §12.1–2) | run 2026-12-18 |
 | 8 | `NETWORK_DESIGN.md` rewritten: Mermaid topology + location hierarchy, device/interface/access-port/link tables (71/26), VLAN/subnet tables matching DB row-for-row, **conceptual-vs-implemented** boundary table, PT 9.0.1 research | commit `299a57d` |
 | 9 | Packet Tracer research (read-only, §9 of brief): PT **9.0.1** (25 Jul 2026), free via NetAcad account, Win 11/macOS 12/Ubuntu 22.04–24.04, 4 GB RAM + 1.4 GB disk; local machine meets requirements (Win 11 build 26300, 239 GB free) but **not installed** (no Program Files / uninstall entries); **no official stable telemetry-export API** — PT Extensions API is in-app scripting, community bridges unverified, IOS XE MDT docs apply to real devices only | NETWORK_DESIGN §14; **install awaits explicit approval** |
 | 10 | Live smoke on `127.0.0.1:8001` (`python -m app.main`): `/healthz` 200 `{"status":"ok"}`; admin login 200 (token 248 chars); `devices total=27`; `interfaces=71 links=26 vlans=13 subnets=16 locations=10`; topology `nodes=27 edges=26`, `node0=d:1`, `edge0=l:1`; viewer `POST /devices` → **403 `INSUFFICIENT_ROLE`**; admin invalid CIDR `10.71.0.0/15` → **422 `VALIDATION_ERROR`** | captured responses 2026-12-18 |
-| 11 | Six Phase 4 commits + status commit; **local only, no remote**; working tree clean | `git log` (§11) |
+| 11 | Six Phase 4 commits + status commit; **local only, no remote**; working tree clean | `git log` (§13) |
 
 **Not done in Phase 4 (by design):** no telemetry/alerts/analytics engine
 (Phase 5), no frontend UI changes, no Packet Tracer install, no GitHub push,
@@ -109,7 +111,7 @@ no OpsSphere change, no global packages, ₹0 spent.
 | 10 | Tests: **111 total green** (96 Phase 4 + 15 new: generator determinism/bounds/link-failure transitions, exact batch + dedup, degraded values, active-scenario generation, RBAC matrix, start/stop + audit entries, latest pagination/filter, window/limit/interval, 404/422 envelope, retention rollup+purge) | `pytest -q` → `111 passed` 2026-12-18 |
 | 11 | Quality gates: ruff check ✓ · ruff format ✓ (76 files) · **mypy ✓ (59 files)** · pytest 111 ✓ · `alembic heads` single ✓ · `alembic check` 0 drift ✓ · pip check ✓ (SAC did not block mypy this session) | run 2026-12-18, all exit 0 |
 | 12 | Live smoke on `127.0.0.1:8001` (`python -m app.main`, responses captured): `/healthz` 200; scenarios (viewer) 200 `total=4`; start `#7` → 200 `is_active=true`; re-start → **409 `SCENARIO_ALREADY_ACTIVE`**; start `#8` while active → **409 `ACTIVE_SCENARIO_EXISTS`**; viewer start → **403 `INSUFFICIENT_ROLE`**; generate (active s1) → 200 `rows_written=98` (27+71) `scenario_id=7` `source=synthetic`; latest (viewer) → device rows with cpu/lat/loss + `source`; device series 00:00–00:50 → 6 baseline rows, `interval=3600` → only 00:00 & 01:00; `to<from` → **422**; unknown device → **404 `DEVICE_NOT_FOUND`**; link_failure `#9` + generate → `mode=link_failure`, interface series `interface_up=false` `loss=11.57` `latency=378.61` `bw=0`; stop → 200 `ended_at` set; re-stop → **409 `SCENARIO_NOT_ACTIVE`**; `ticks=11` → **422**; audit rows confirmed in DB | captured responses 2026-12-18 |
-| 13 | Four Phase 5 code commits + status commit; **local only, no remote**; working tree clean | `git log` (§11) |
+| 13 | Four Phase 5 code commits + status commit; **local only, no remote**; working tree clean | `git log` (§13) |
 
 **Not done in Phase 5 (by design):** no alert evaluation engine/dedup/ack/
 resolve/MTTR analytics (Phase 7), no frontend UI (Phase 6), no
@@ -131,7 +133,7 @@ telemetry only — zero real device connections.
 | 8 | Testing & a11y: **25 frontend tests green** (envelope mapping 401/403/409/422, auth gating + role-aware UI, dashboard KPIs + badge, topology render/drawer, series transforms); focus-visible outlines, contrast-checked dark palette, non-colour-only status labels, aria roles on charts/tables/tabs/drawer | `npx vitest run` → `25 passed` |
 | 9 | Quality gates: `tsc --noEmit` both projects ✓ · `eslint .` ✓ · `vitest run` **25/25** ✓ · `npm run build` **EXIT=0** (734 modules; 1 014 kB JS gzip 312 kB — >500 kB chunk warning noted) · backend regression `pytest -q` → **111 passed** (backend untouched this phase) | run 2026-12-19, all exit 0 |
 | 10 | Live smoke (backend `:8001` + `vite` `:5174`): index 200; proxy `/healthz` 200; operator login via proxy 200 `NETWORK_OPERATOR`; scenarios `total=4`; topology `nodes=27 edges=26 locations=10`; viewer login + `POST scenarios/7/start` → **403 `INSUFFICIENT_ROLE`** envelope. Phase 6 added **0** telemetry samples (read-only + one denied write) — DB stays **520** = 324 Phase 5 baseline + 196 Phase 5 smoke | captured responses 2026-12-19 |
-| 11 | Five Phase 6 code commits + status commit; **local only, no remote**; working tree clean | `git log` (§12) |
+| 11 | Five Phase 6 code commits + status commit; **local only, no remote**; working tree clean | `git log` (§13) |
 
 **Not done in Phase 6 (by design):** no backend/RBAC/API-contract changes
 (zero backend edits), no alert/ack/MTTR UI (Phase 7), no Docker Compose
@@ -139,15 +141,37 @@ polish/Prometheus/GitHub Actions (Phase 8), no Tailwind (ROADMAP mentioned
 it; the approved brief scoped to React + TS — styling is hand-written CSS),
 no Packet Tracer install, no GitHub push, ₹0 spent.
 
-## 8. Pending tasks
+## 8. Completed tasks (Phase 7, 2026-12-19)
+
+| # | Task | Evidence |
+|---|---|---|
+| 1 | Migration `b7c4e91a02d6` (0005): `alert_events` gains `fingerprint` (backfilled `rule_id:scope_key`, NOT NULL), `interface_id` FK (SET NULL) + index, `acknowledged_at`/`recovered_at`/`last_value`/`message`, ack/recovered-after-opened checks, and the open-event uniqueness becomes partial unique `uq_alert_events_open_fingerprint (fingerprint) WHERE status='OPEN'`; roundtrip downgrade→upgrade + `alembic check` 0 drift; applied to dev DB | `alembic upgrade/downgrade/check` outputs |
+| 2 | Alert schemas/service/router: rule CRUD with cross-field validation (scope↔metric↔ref, critical≥warning, window bounds) → 422; `GET /rules`=`analytics:read`, `GET /events`=`alerts:read` (filters status/severity/device_id/rule_id + paging), writes/ack/resolve=`alerts:write` (VIEWER → 403 `INSUFFICIENT_ROLE`); ack = OPEN→ACKNOWLEDGED only, resolve = non-RESOLVED→RESOLVED, violations → 409 `ALERT_NOT_OPEN` / `ALERT_ALREADY_RESOLVED`; audits `alert.rule_created/rule_updated/acknowledged/resolved` with secrets redacted | `app/modules/alerts/{schemas,service,router}.py` |
+| 3 | Evaluation engine hooked into `POST /telemetry/generate` in the **same transaction**: strict GT/LT thresholds, `persistence_samples` inside `evaluation_window_seconds` to open, fingerprint dedup (repeat breaches update the active event — occurrence_count counts breaching runs, value_peak worst, last_value latest), severity escalation WARNING→CRITICAL (never de-escalates), auto-recovery after `recovery_window_seconds` of clean samples, disabled rules evaluated for recovery only; per-generate `EvalSummary` counters | `app/modules/alerts/engine.py`; live smoke: 2nd generate → occurrence_count 1→2, 0 duplicate rows for open targets |
+| 4 | Analytics `GET /api/v1/analytics/overview?from&to` (required, 422 if inverted): availability % + explicit `coverage_pct` (gaps/null never zero-filled), bucketed latency/loss trends, top-10 interfaces by avg utilisation, flapping devices by opened events, MTTR = `AVG(COALESCE(resolved_at,recovered_at)-opened_at)` NULL at sample_size 0; every section carries a `basis` formula string echoed to the UI; bucket_seconds = max(interval, ceil(window/3600)*60) | `app/modules/analytics/{queries,schemas,router}.py`; live: 200 with all 5 sections, inverted window → 422 |
+| 5 | `GET /api/v1/devices/{id}` (200/404 `DEVICE_NOT_FOUND`) + DeviceDetailPage switched from list-scan to the single-device endpoint; app version 0.6.0; routers wired in `main.py` | `inventory/{devices,routers}.py`; live: `device/1 → 200 HQ-R1` |
+| 6 | Backend tests **+17** (128 green): rule validation/409 conflicts, RBAC matrix (viewer 403 / operator 201 / admin), dedup→escalation→recovery flow with pre-inserted exact-value samples, persistence gate, ack flow + audit rows, LT/interface-scope rule, disabled-rule gate, event filters/pagination, analytics formulas (20% coverage baseline, 0/50/100% availability evidence, MTTR 900.0 s + flapping), empty-window nulls, audit/structlog secret-redaction scans | `tests/test_phase7_{alerts,analytics,hardening}.py` |
+| 7 | Frontend: `api/types.ts` + hooks (rules/events/ack/resolve/patch/overview/useDevice), `/alerts` page (event filters, ack/resolve with 409 ErrorPanel hint, rule enable/disable, viewer sees read-only), `/analytics` page (window form + presets, KPI row, availability/trends/top/flapping/MTTR sections with `basis` notes, null MTTR → `—` + note), nav links, StatusLabel extended for alert vocabulary | `AlertsPage.tsx`, `AnalyticsPage.tsx` |
+| 8 | Frontend tests **+9** (34 green): viewer hides all mutation controls, operator ack POST + list invalidation, 409 `ALERT_NOT_OPEN` rendered in ErrorPanel, resolve flow, null MTTR renders `—` never 0, availability `(no evidence)` never `0%`, basis strings echoed, trend text alternatives, Synthetic badge | `AlertsPage.test.tsx` (5), `AnalyticsPage.test.tsx` (4) |
+| 9 | Quality gates: backend `pytest -q` **128 passed** · ruff check/format ✓ · mypy 0 errors (66 files) · `alembic check` 0 drift · `pip check` clean; frontend `tsc` both projects ✓ · `eslint` ✓ · `vitest run` **34/34** · `npm run build` EXIT=0 | run 2026-12-19, all exit 0 |
+| 10 | Live smoke (`:8001`): viewer `POST /alerts/rules` → **403 INSUFFICIENT_ROLE**; operator rule create → 201; degraded generate ×2 → 25 events with dedup (occurrence 1→2, no dup rows); ack 200 → dup ack **409 ALERT_NOT_OPEN** → resolve 200 → dup resolve **409 ALERT_ALREADY_RESOLVED**; overview 200 (27 availability items, MTTR 1109.42 s n=1) · inverted window **422** · `GET /devices/1` 200 · viewer events 200 · rule disabled via PATCH 200 | captured responses 2026-12-19 |
+| 11 | Phase 7 commits (backend engine/API · backend tests · frontend · status) — **local only, no remote**; working tree clean | `git log` (§13) |
+
+**Not done in Phase 7 (by design):** no Docker Compose polish / Prometheus /
+GitHub Actions (Phase 8), no Packet Tracer install, no GitHub push, ₹0 spent,
+no alert-rule create UI (API + toggle only), no scheduler — evaluation runs
+inline with generate (ADR-016).
+
+## 9. Pending tasks
 
 | Task | Phase | Blocked on |
 |---|---|---|
-| Approve Phase 6 report → start Phase 7 (alerting, analytics & hardening) | 6→7 gate | **User approval** |
+| Approve Phase 7 report → start Phase 8 (Docker Compose polish, Prometheus, GitHub Actions) | 7→8 gate | **User approval** |
 | Install Packet Tracer 9.0.1 + build `.pkt` lab (optional artifact) | 4 optional | **Separate explicit user approval** (never implied) |
+| Alert-rule create/edit UI (API exists; page lists + toggles only) | 7 deferred | optional backlog |
 | Docker/CI/publish phases | 8–10 | sequential phase approvals |
 
-## 9. Architecture decisions (recorded)
+## 10. Architecture decisions (recorded)
 
 ADR-001 modular monolith · ADR-002 Python 3.15 + pins locked · ADR-003 in-process
 asyncio telemetry engine · ADR-004 polling for v1 · ADR-005 telemetry behind a
@@ -182,24 +206,36 @@ shared inline ErrorPanel; topology uses a deterministic location-grid layout
 alone); SAC-safe toolchain = vite 7/esbuild + saved `@rollup/wasm-node`
 fallback (native rolldown/rollup `.node` files are blocked by host policy and
 were never bypassed).**
+**ADR-016 alerting & analytics design (Phase 7): threshold rules are plain
+rows (Phase 1 vocabulary kept — uppercase severity/status, `comparator`,
+`enabled`); evaluation runs inline inside the caller's `POST /telemetry/generate`
+transaction (samples + alerts atomic; no scheduler until Phase 8); open-event
+uniqueness is a partial unique index on `fingerprint = rule_id:scope_key` so
+repeat breaches update the active event (occurrence_count = breaching runs)
+instead of inserting duplicates; severity escalates WARNING→CRITICAL but never
+de-escalates; recovery requires a full clean `recovery_window_seconds`; ack is
+OPEN→ACKNOWLEDGED and resolve non-RESOLVED→RESOLVED with 409 otherwise;
+analytics is one read-only overview whose gaps are reported as `coverage_pct`
+with NULL availability (never silent zero) and NULL MTTR at sample_size 0;
+every section echoes its SQL formula in `basis`.**
 
-## 10. Environment status (updated 2026-12-19, Phase 6)
+## 11. Environment status (updated 2026-12-19, Phase 7)
 
 | Item | Observed value |
 |---|---|
 | Python / venv | 3.15.2 in `.venv`; **51 locked packages**; `pip check` clean |
 | Key versions | PyJWT 2.15.1 · argon2-cffi 25.1.0 · FastAPI 0.168.1 · SQLAlchemy 2.1.10 · psycopg 3.3.10 · pydantic 2.14.4 · alembic 1.20.1 · pytest 9.2.0 · ruff 0.17.7 · uvicorn 0.58.0 · httpx 0.29.0 |
 | Frontend stack | React 19.3.1 · TypeScript 6.0.3 · react-router-dom 7.18 · @tanstack/react-query 5.108 · Recharts 3.11 · @xyflow/react 13.1 · **vite 7.3.8** (downgraded from 8 — SAC blocks rolldown) · @vitejs/plugin-react 5.2 · vitest 5.1 + Testing Library + jsdom · eslint 10 · **`@rollup/wasm-node` 4.71.1** saved (SAC blocks rollup native) |
-| Migrations | `d37033012fbc` (0001) → `063e8a2ce555` (0002) → `b7e4f0a91c23` (0003) → `f0e1d2c3b4a5` (0004 telemetry/scenario alignment) = head; single head; `alembic check` 0 drift |
+| Migrations | `d37033012fbc` (0001) → `063e8a2ce555` (0002) → `b7e4f0a91c23` (0003) → `f0e1d2c3b4a5` (0004 telemetry/scenario) → `b7c4e91a02d6` (0005 alert event fields/fingerprint) = head; single head; `alembic check` 0 drift |
 | Docker Desktop | Engine running; `netvision-postgres-1` on `127.0.0.1:5433`, volume `netvision_pgdata` |
-| Database | `netvision`: 27 devices, **71 interfaces**, 26 links, 13 VLANs, 16 subnets, 10 locations, 3 roles, 3 users, **4 simulation scenarios**, **520 telemetry samples** (324 Phase 5 baseline + 196 Phase 5 smoke; **Phase 6 added 0** — read-only UI smoke); audit_logs 816 rows (append-only trigger active); DB size **10 070 kB** |
-| Test database | `netvision_test` created/dropped per pytest session by conftest; migration head + full seed per run; **111 backend tests** green against it; **25 frontend tests** (vitest/jsdom, mocked fetch) green |
+| Database | `netvision`: 27 devices, **71 interfaces**, 26 links, 13 VLANs, 16 subnets, 10 locations, 3 roles, 3 users, **4 simulation scenarios**, **912 telemetry samples** (520 Phase 6 + 392 Phase 7 smoke), **25 alert events + 1 disabled smoke rule** (Phase 7 live smoke), audit_logs **827 rows** (append-only trigger active); DB size **10 MB** |
+| Test database | `netvision_test` created/dropped per pytest session by conftest; migration head + full seed per run; **128 backend tests** green against it; **34 frontend tests** (vitest/jsdom, mocked fetch) green |
 | Ports | backend **8001** (`python -m app.main` — required on Windows: uvicorn's default loop breaks psycopg), frontend **5174**, Postgres **5433**, Prom **9091** reserved |
-| Git | local repo only, **no remote** (see §11 for history); identity `Mohit B <196936922+mohitashwin@users.noreply.github.com>` |
+| Git | local repo only, **no remote** (see §13 for history); identity `Mohit B <196936922+mohitashwin@users.noreply.github.com>` |
 | Secrets | `NV_JWT_SECRET` (64 hex) + `NV_DEMO_USER_PASSWORD` (36 hex) + `NV_SUPERUSER_PASSWORD` in gitignored `.env`; `.env.example` has CHANGE_ME placeholders only |
 | OpsSphere | untouched; Packet Tracer still not installed (research only) |
 
-## 11. Known limitations (Phase 4–6)
+## 12. Known limitations (Phase 4–7)
 
 1. **Smart App Control enforced** (host-level, never disabled): PyJWT and
    argon2-cffi installed from official pure wheels; `psycopg-binary` DLL is
@@ -237,9 +273,10 @@ were never bypassed).**
    counter must be revisited.
 10. TypeScript still pinned to 6.0.3; Windows selector-loop deprecation
     unchanged (see Phase 2 limitations).
-11. **Retention/rollup is on-demand only** (`rollup_and_purge` inside a
-    caller-owned transaction) — no scheduler runs it yet; ADR-011's
-    single-worker scheduler arrives with the alert/analytics phase.
+11. **Retention/rollup and alert evaluation are on-demand only**
+    (`rollup_and_purge` and `alerts.engine.evaluate` run inside a
+    caller-owned transaction) — no background scheduler exists yet; ADR-011's
+    single-worker scheduler remains Phase 8 scope.
 12. **At most one scenario may be active** (partial unique index): starting
     another returns 409 `ACTIVE_SCENARIO_EXISTS` instead of silently stopping
     the previous one — explicit operator control, by design.
@@ -254,19 +291,26 @@ were never bypassed).**
 15. **No Tailwind in the frontend** — `ROADMAP.md` mentioned it, but the
     approved Phase 6 brief scoped to React + TS; styling is hand-written CSS
     (`src/index.css` design system). Revisit only if a later phase asks for it.
-16. **Production bundle is one 1 014 kB chunk** (gzip 312 kB) — vite's
+16. **Production bundle is one 1 029 kB chunk** (gzip 315 kB) — vite's
     >500 kB warning stands; code-splitting/`manualChunks` deferred (nginx
     container work is Phase 8).
 17. **Vite dev server binds `::1` on this host** — open
     `http://localhost:5174` (not `http://127.0.0.1:5174`); the API proxy
     targets `127.0.0.1:8001` and works either way.
-18. **Device detail resolves the device from `GET /devices` (page ≤100)**
-    because no `GET /devices/{id}` exists; fine for the 27-device seed, but a
-    single-device endpoint should be added before inventories grow past a
-    page. Frontend tests mock `fetch` directly (no MSW) and assert DOM/roles,
-    not React Flow's SVG geometry (jsdom has no layout engine).
+18. **Device detail uses `GET /devices/{id}`** (added in Phase 7; 404 renders
+    in ErrorPanel). Frontend tests mock `fetch` directly (no MSW) and assert
+    DOM/roles, not React Flow's SVG geometry (jsdom has no layout engine).
+19. **Alert events only change when telemetry is generated** — the engine
+    runs inside `POST /telemetry/generate`, so an event stays OPEN until the
+    next generate observes recovery (or an operator resolves it); there is no
+    background evaluator or clock-driven recovery yet (Phase 8 scheduler).
+20. **The alerts UI lists rules and toggles `enabled` only** — creating or
+    editing rule thresholds is API-only for now (deferred backlog item).
+21. **`occurrence_count` counts breaching evaluation runs**, not distinct
+    samples: one generate pass adds at most +1 per target, and a generate
+    whose samples all fall outside the evaluation window opens nothing.
 
-## 12. Git history (local only, no remote)
+## 13. Git history (local only, no remote)
 
 | Commit | Contents |
 |---|---|
@@ -294,14 +338,20 @@ were never bypassed).**
 | `04c3f59` | Phase 6 app: dashboard KPIs/charts, React Flow topology, inventory tables, device telemetry, simulation controls |
 | `3d57f3f` | Phase 6 test helpers: jsdom setup with ResizeObserver stubs, API fixtures, fetch mock |
 | `f5535e8` | Phase 6 tooling: save `@rollup/wasm-node` fallback so vitest runs on SAC-blocked hosts |
+| `875a30d` | Project status update for Phase 6 completion: task evidence, SAC toolchain decisions, environment, limitations, git history and approval gates |
+| `0d3f1f8` | Phase 7 backend: threshold alert engine with fingerprint dedup, ack/resolve 409 transitions, analytics overview, GET /devices/{id} (migration 0005) |
+| `88d05ee` | Phase 7 tests: engine dedup/escalation/recovery, transition 409s, analytics formulas and nulls, RBAC matrix, secret redaction (128 green) |
+| `175a44f` | Phase 7 frontend: /alerts and /analytics pages with viewer gating, 409 ErrorPanel, null-MTTR handling; device detail on GET /devices/{id} (34 tests) |
+| Phase 7 status | Project status update for Phase 7 completion (this commit) |
 
-## 13. Exact next action
+## 14. Exact next action
 
-> **Awaiting your review of the Phase 6 closeout report and approval to begin
-> Phase 7** (alerting, analytics & hardening per `ROADMAP.md`: alert rule CRUD
-> + evaluation engine with dedup/persistence/recovery, ack/resolve flows, FR-N7
-> analytics endpoints, security hardening pass). Scope reminders carried
-> forward: Docker Compose polish / Prometheus / GitHub Actions remain Phase 8;
-> a **Packet Tracer install decision** (PT 9.0.1, ~1.4 GB, NetAcad account
-> required) is requested or declined on its own — PT will not be installed
-> until you approve it separately.
+> **Awaiting your review of the Phase 7 closeout report and approval to begin
+> Phase 8** (per `ROADMAP.md`: Docker Compose polish — app container, health
+> checks, persistent volumes, env plumbing — plus Prometheus scraping of
+> `/metrics` and a GitHub Actions CI workflow running the backend/frontend
+> gates). Scope reminders carried forward: a **Packet Tracer install
+> decision** (PT 9.0.1, ~1.4 GB, NetAcad account required) is requested or
+> declined on its own — PT will not be installed until you approve it
+> separately; GitHub push stays off until you ask for it (local-only repo by
+> design); ₹0 spent throughout.
