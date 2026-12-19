@@ -6,16 +6,21 @@
 
 ## 1. Current phase
 
-**Phase 7 — Alerting, analytics & hardening — COMPLETE (backend + frontend +
-tests + gates + live verification), awaiting user approval to begin Phase 8
-(Docker Compose polish, Prometheus, GitHub Actions).** Threshold alert rules
-with a dedup/escalation/recovery evaluation engine run inside the telemetry
-generate transaction; ack/resolve enforce 409 state transitions; a read-only
-analytics overview reports availability/coverage, latency-loss trends, top
-interfaces, flapping and MTTR with null-instead-of-zero semantics; the React
-SPA gained `/alerts` and `/analytics` with viewer gating and ErrorPanel
-surfacing of 403/409. Packet Tracer remains NOT installed; the Synthetic
-Simulation badge covers all telemetry-derived views.
+**Phase 8 — Docker Compose, observability & CI — COMPLETE (stack + backend
+observability + tests + gates + live verification), awaiting user approval to
+begin Phase 9.** The four-service Compose project `netvision` (db /
+backend / frontend / prometheus) runs on loopback-only ports with healthchecks,
+`alembic upgrade head` on backend startup, persistent volumes and non-root
+containers. `GET /metrics` exposes HTTP counters/histograms (bounded
+route-template labels) plus domain gauges (`netvision_alerts_open`,
+`netvision_db_health`, `netvision_simulation_active_scenario`,
+`netvision_telemetry_samples_generated_total`); structured JSON access logs
+carry `request_id`, `method`, `path`, `status_code`, `duration_ms` with
+password/token/cookie redaction. An env-gated alert-evaluation scheduler
+(default OFF) ticks inside the stack. A local-only GitHub Actions workflow
+encodes all gates. Live smoke: `/healthz` `/readyz` `/metrics` 200, Prometheus
+target UP, end-to-end login through nginx, scheduler evaluations observed.
+Packet Tracer remains NOT installed.
 
 ## 2. Completed tasks (Phase 1)
 
@@ -31,7 +36,7 @@ Simulation badge covers all telemetry-derived views.
 
 | # | Task | Evidence |
 |---|---|---|
-| 1 | Git repo with `.gitignore`; local-only identity; **no remote** | `git log` (see §13) |
+| 1 | Git repo with `.gitignore`; local-only identity; **no remote** | `git log` (see §14) |
 | 2 | `.venv` (Python 3.15.2) + approved dependency install; `pip check` clean | `No broken requirements found` |
 | 3 | `backend/requirements.lock.txt` — exact pins + SAC pure-wheel notes | file exists |
 | 4 | FastAPI app factory: config, structured logging, error envelope, request-id middleware, `/healthz` `/readyz` `/metrics` | live evidence (Phase 2 report) |
@@ -85,11 +90,11 @@ changes, no frontend auth UI (backend-only phase per ROADMAP).
 | 4 | Seven API routers registered (`/devices` `/interfaces` `/locations` `/vlans` `/subnets` `/links` `/topology`), app version 0.4.0; seed expanded to **71 interfaces + 26 links** (was 50/5), invariant check passes | commit `c72d18e`; `run_seed` JSON `all inventory invariants OK` |
 | 5 | RBAC unchanged: reads need `inventory:read`/`topology:read`, writes `inventory:write`; new endpoint matrix test (7 reads × all roles, 13 writes × VIEWER 403 / ADMIN+OPERATOR never 403); no permission expansion | `test_rbac.py` |
 | 6 | Tests: **96 total green** (61 Phase 3 + 35 new: devices 2, interfaces 2, locations+vlans 4, subnets+links 4, topology 6, regressions 8, RBAC +9) | `pytest -q` → `96 passed` 2026-12-18 |
-| 7 | Quality gates: ruff check ✓ · ruff format ✓ (65 files) · pytest **96 passed** ✓ · alembic check ✓ · pip check ✓ · eslint ✓; **mypy ✓ (49 files) earlier on the same final code**, then late in the session Smart App Control began blocking mypy's `librt` DLL and rolldown's `.node` (frontend build) — host-policy issue, never worked around (see §12.1–2) | run 2026-12-18 |
+| 7 | Quality gates: ruff check ✓ · ruff format ✓ (65 files) · pytest **96 passed** ✓ · alembic check ✓ · pip check ✓ · eslint ✓; **mypy ✓ (49 files) earlier on the same final code**, then late in the session Smart App Control began blocking mypy's `librt` DLL and rolldown's `.node` (frontend build) — host-policy issue, never worked around (see §13.1–2) | run 2026-12-18 |
 | 8 | `NETWORK_DESIGN.md` rewritten: Mermaid topology + location hierarchy, device/interface/access-port/link tables (71/26), VLAN/subnet tables matching DB row-for-row, **conceptual-vs-implemented** boundary table, PT 9.0.1 research | commit `299a57d` |
 | 9 | Packet Tracer research (read-only, §9 of brief): PT **9.0.1** (25 Jul 2026), free via NetAcad account, Win 11/macOS 12/Ubuntu 22.04–24.04, 4 GB RAM + 1.4 GB disk; local machine meets requirements (Win 11 build 26300, 239 GB free) but **not installed** (no Program Files / uninstall entries); **no official stable telemetry-export API** — PT Extensions API is in-app scripting, community bridges unverified, IOS XE MDT docs apply to real devices only | NETWORK_DESIGN §14; **install awaits explicit approval** |
 | 10 | Live smoke on `127.0.0.1:8001` (`python -m app.main`): `/healthz` 200 `{"status":"ok"}`; admin login 200 (token 248 chars); `devices total=27`; `interfaces=71 links=26 vlans=13 subnets=16 locations=10`; topology `nodes=27 edges=26`, `node0=d:1`, `edge0=l:1`; viewer `POST /devices` → **403 `INSUFFICIENT_ROLE`**; admin invalid CIDR `10.71.0.0/15` → **422 `VALIDATION_ERROR`** | captured responses 2026-12-18 |
-| 11 | Six Phase 4 commits + status commit; **local only, no remote**; working tree clean | `git log` (§13) |
+| 11 | Six Phase 4 commits + status commit; **local only, no remote**; working tree clean | `git log` (§14) |
 
 **Not done in Phase 4 (by design):** no telemetry/alerts/analytics engine
 (Phase 5), no frontend UI changes, no Packet Tracer install, no GitHub push,
@@ -111,7 +116,7 @@ no OpsSphere change, no global packages, ₹0 spent.
 | 10 | Tests: **111 total green** (96 Phase 4 + 15 new: generator determinism/bounds/link-failure transitions, exact batch + dedup, degraded values, active-scenario generation, RBAC matrix, start/stop + audit entries, latest pagination/filter, window/limit/interval, 404/422 envelope, retention rollup+purge) | `pytest -q` → `111 passed` 2026-12-18 |
 | 11 | Quality gates: ruff check ✓ · ruff format ✓ (76 files) · **mypy ✓ (59 files)** · pytest 111 ✓ · `alembic heads` single ✓ · `alembic check` 0 drift ✓ · pip check ✓ (SAC did not block mypy this session) | run 2026-12-18, all exit 0 |
 | 12 | Live smoke on `127.0.0.1:8001` (`python -m app.main`, responses captured): `/healthz` 200; scenarios (viewer) 200 `total=4`; start `#7` → 200 `is_active=true`; re-start → **409 `SCENARIO_ALREADY_ACTIVE`**; start `#8` while active → **409 `ACTIVE_SCENARIO_EXISTS`**; viewer start → **403 `INSUFFICIENT_ROLE`**; generate (active s1) → 200 `rows_written=98` (27+71) `scenario_id=7` `source=synthetic`; latest (viewer) → device rows with cpu/lat/loss + `source`; device series 00:00–00:50 → 6 baseline rows, `interval=3600` → only 00:00 & 01:00; `to<from` → **422**; unknown device → **404 `DEVICE_NOT_FOUND`**; link_failure `#9` + generate → `mode=link_failure`, interface series `interface_up=false` `loss=11.57` `latency=378.61` `bw=0`; stop → 200 `ended_at` set; re-stop → **409 `SCENARIO_NOT_ACTIVE`**; `ticks=11` → **422**; audit rows confirmed in DB | captured responses 2026-12-18 |
-| 13 | Four Phase 5 code commits + status commit; **local only, no remote**; working tree clean | `git log` (§13) |
+| 13 | Four Phase 5 code commits + status commit; **local only, no remote**; working tree clean | `git log` (§14) |
 
 **Not done in Phase 5 (by design):** no alert evaluation engine/dedup/ack/
 resolve/MTTR analytics (Phase 7), no frontend UI (Phase 6), no
@@ -133,7 +138,7 @@ telemetry only — zero real device connections.
 | 8 | Testing & a11y: **25 frontend tests green** (envelope mapping 401/403/409/422, auth gating + role-aware UI, dashboard KPIs + badge, topology render/drawer, series transforms); focus-visible outlines, contrast-checked dark palette, non-colour-only status labels, aria roles on charts/tables/tabs/drawer | `npx vitest run` → `25 passed` |
 | 9 | Quality gates: `tsc --noEmit` both projects ✓ · `eslint .` ✓ · `vitest run` **25/25** ✓ · `npm run build` **EXIT=0** (734 modules; 1 014 kB JS gzip 312 kB — >500 kB chunk warning noted) · backend regression `pytest -q` → **111 passed** (backend untouched this phase) | run 2026-12-19, all exit 0 |
 | 10 | Live smoke (backend `:8001` + `vite` `:5174`): index 200; proxy `/healthz` 200; operator login via proxy 200 `NETWORK_OPERATOR`; scenarios `total=4`; topology `nodes=27 edges=26 locations=10`; viewer login + `POST scenarios/7/start` → **403 `INSUFFICIENT_ROLE`** envelope. Phase 6 added **0** telemetry samples (read-only + one denied write) — DB stays **520** = 324 Phase 5 baseline + 196 Phase 5 smoke | captured responses 2026-12-19 |
-| 11 | Five Phase 6 code commits + status commit; **local only, no remote**; working tree clean | `git log` (§13) |
+| 11 | Five Phase 6 code commits + status commit; **local only, no remote**; working tree clean | `git log` (§14) |
 
 **Not done in Phase 6 (by design):** no backend/RBAC/API-contract changes
 (zero backend edits), no alert/ack/MTTR UI (Phase 7), no Docker Compose
@@ -155,23 +160,47 @@ no Packet Tracer install, no GitHub push, ₹0 spent.
 | 8 | Frontend tests **+9** (34 green): viewer hides all mutation controls, operator ack POST + list invalidation, 409 `ALERT_NOT_OPEN` rendered in ErrorPanel, resolve flow, null MTTR renders `—` never 0, availability `(no evidence)` never `0%`, basis strings echoed, trend text alternatives, Synthetic badge | `AlertsPage.test.tsx` (5), `AnalyticsPage.test.tsx` (4) |
 | 9 | Quality gates: backend `pytest -q` **128 passed** · ruff check/format ✓ · mypy 0 errors (66 files) · `alembic check` 0 drift · `pip check` clean; frontend `tsc` both projects ✓ · `eslint` ✓ · `vitest run` **34/34** · `npm run build` EXIT=0 | run 2026-12-19, all exit 0 |
 | 10 | Live smoke (`:8001`): viewer `POST /alerts/rules` → **403 INSUFFICIENT_ROLE**; operator rule create → 201; degraded generate ×2 → 25 events with dedup (occurrence 1→2, no dup rows); ack 200 → dup ack **409 ALERT_NOT_OPEN** → resolve 200 → dup resolve **409 ALERT_ALREADY_RESOLVED**; overview 200 (27 availability items, MTTR 1109.42 s n=1) · inverted window **422** · `GET /devices/1` 200 · viewer events 200 · rule disabled via PATCH 200 | captured responses 2026-12-19 |
-| 11 | Phase 7 commits (backend engine/API · backend tests · frontend · status) — **local only, no remote**; working tree clean | `git log` (§13) |
+| 11 | Phase 7 commits (backend engine/API · backend tests · frontend · status) — **local only, no remote**; working tree clean | `git log` (§14) |
 
 **Not done in Phase 7 (by design):** no Docker Compose polish / Prometheus /
 GitHub Actions (Phase 8), no Packet Tracer install, no GitHub push, ₹0 spent,
 no alert-rule create UI (API + toggle only), no scheduler — evaluation runs
 inline with generate (ADR-016).
 
-## 9. Pending tasks
+## 9. Completed tasks (Phase 8, 2026-12-19)
+
+| # | Task | Evidence |
+|---|---|---|
+| 1 | `config.py`: `scheduler_enabled` (default **false**), `scheduler_interval_seconds` (60), `bind_host`/`bind_port` (127.0.0.1:8001, in `_port_range`), `_as_bool()`, and a `get_settings()` alias that honours `SIMULATION_SCHEDULER_ENABLED` when `NV_SCHEDULER_ENABLED` is unset (NV_ wins; no env mutation) | `app/core/config.py`; 5 scheduler tests |
+| 2 | Shared metrics module `app/core/metrics.py`: `HTTP_REQUESTS` counter + `HTTP_LATENCY` histogram (labels `method`,`route`,`status_code` — route **templates**, `unmatched` fallback, bounded cardinality documented), `TELEMETRY_SAMPLES_GENERATED`, `ALERTS_OPEN` (severity), `ACTIVE_SCENARIO`, `DB_HEALTH`, `SCHEDULER_RUNS`; internal-to-network exposure documented (no secrets/PII) | `app/core/metrics.py` |
+| 3 | Middleware merged: `RequestIDMiddleware` = metrics + structured access log (`logger.info("http_request", method=, path=route template, status_code=, duration_ms=, request_id=)`) in one place; inline Counter/Histogram removed from `main.py` | `app/core/middleware.py`, `app/main.py` |
+| 4 | Structured logging redaction: recursive `_redact()` over keys containing password/token/secret/cookie/authorization/api_key/credential → `"[REDACTED]"`, installed as a structlog processor in **all** environments (before renderer, after `format_exc_info`) | `app/core/logging.py`; tests assert `hunter2`/`k-123` never appear, `REDACTED` does |
+| 5 | `/metrics` domain gauges refreshed per scrape in one transaction (`refresh_domain_metrics()`): open alerts by severity, active scenario (clear+set), `DB_HEALTH` 1/0 — refresh failure degrades to `DB_HEALTH 0`, never 500s the scrape; telemetry generate increments `TELEMETRY_SAMPLES_GENERATED` post-commit | `modules/health/router.py`, `modules/telemetry/router.py` |
+| 6 | Env-gated scheduler (`app/core/scheduler.py`): sleeps `scheduler_interval_seconds` → own session → `alerts.engine.evaluate` → commit → `SCHEDULER_RUNS.inc()` + JSON `scheduler_evaluation` log; starts/cancels via `app.state.scheduler_task` in the FastAPI lifespan (`contextlib.suppress(CancelledError)`); generates no telemetry; **default OFF** — tests never run it (no env mutation; lifespan tests use `app.router.lifespan_context`) | `app/core/scheduler.py`, `app/main.py`; live stack: 3 evaluations observed |
+| 7 | Compose stack `name: netvision`: `db` (PG17, `netvision_pgdata`), `backend` (python:3.15-slim, non-root `nvapp`, `alembic upgrade head && exec python -m app.main`, python-urllib healthcheck, `NV_ENVIRONMENT=production`, `NV_SCHEDULER_ENABLED=true`, `NV_BIND_HOST=0.0.0.0`), `frontend` (node:24-alpine build → `nginxinc/nginx-unprivileged:1.27-alpine`, healthcheck on `/healthz`), `prometheus` (`prom/prometheus:v2.55.1`, `netvision_prometheus`); `depends_on: condition: service_healthy` chains db→backend→frontend | `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`; `docker compose config` OK |
+| 8 | Nginx SPA proxy (`deploy/nginx/default.conf`): loopback `127.0.0.1:8089→8080`, variable `proxy_pass` via Docker DNS resolver for `/api/`, `/healthz`, `/readyz`, `/metrics` (forwards `X-Request-ID`), SPA `try_files`, immutable `/assets/` caching; Prometheus scrapes `backend:8001` every 15 s | `infra/prometheus/prometheus.yml`; live: target `health=up` |
+| 9 | Port/volume isolation from OpsSphere: frontend **8089** (8088 is OpsSphere UI), backend **8001**, db **5433**, Prometheus **9091** (9090 is OpsSphere) — all loopback-bound; dev server stopped before the stack claimed 8001; old `netvision-postgres-1` container removed **without touching the volume**, renamed `netvision-db-1` (data intact: 912 samples, 25 events, readyz 200) | `docker ps`, `docker volume ls`, §12 |
+| 10 | `.github/workflows/ci.yml` **local only, never pushed** (repo has no remote): backend job (PG17 service, ruff check+format, mypy, role provisioning via `01_roles.sh`, `alembic upgrade head` + `alembic check`, pytest), frontend job (typecheck/lint/test/build), docker job (`docker compose config --quiet` + build with dummy interpolation env); YAML validated with PyYAML | `.github/workflows/ci.yml` |
+| 11 | Tests **+11 → 139 green**: `test_phase8_observability.py` (6: domain gauges, route templates + unmatched fallback, no secrets in metrics output, access-log fields via `structlog.testing.capture_logs`, `redact_sensitive` unit, configured-pipeline redaction) + `test_phase8_scheduler.py` (5: defaults, NV_ toggle, alias toggle, lifespan starts/cancels, lifespan skips when disabled); fixed pre-existing **test-leak flakiness** (Phase 5 generators leaked breaching rows into Phase 7's 3600 s window → `_purge_recorded_range` teardown + `_purge_epochs` horizon purge) | `pytest -q` → **139 passed** (twice) |
+| 12 | Docs: ARCHITECTURE §6.2 optional-ticker bullet + §6.3 7-step flow documenting the **ACKNOWLEDGED-in-place invariant** (partial unique `uq_alert_events_open_fingerprint (fingerprint) WHERE status='OPEN'`; ack updates in place so no duplicate open row; escalation W→C never de-escalates; RESOLVED/RECOVERED terminal → new event on later breach; 409 codes); `.env.example` Phase 8 section (bind/scheduler/metrics/port) | `ARCHITECTURE.md`, `.env.example` |
+| 13 | Quality gates: backend `pytest -q` **139 passed** · ruff check/format ✓ · mypy 0 errors (68 files) · `alembic check` 0 drift · `pip check` clean; frontend `tsc` ✓ · `eslint` ✓ · `vitest run` **34/34** · `npm run build` EXIT=0; `docker compose config` OK; `prometheus.yml` + `ci.yml` YAML OK | run 2026-12-19, all exit 0 |
+| 14 | Live smoke (stack): backend JSON logs show `scheduler_task_started`/`scheduler_started` (interval 60) + access logs with all required fields; `/healthz` 200, `/readyz` 200, `/metrics` 200 (route labels + `netvision_db_health 1` + `netvision_alerts_open{severity="WARNING"} 24` + histogram buckets by `status_code`), Prometheus `job=netvision-backend health=up`, nginx SPA deep-link `/alerts` → 200 text/html, **login through nginx → `/me` 200**, scheduler `netvision_scheduler_runs_total 3` with JSON `scheduler_evaluation` rows, `alembic current` = `b7c4e91a02d6 (head)` in container, zero secret-shaped words in container logs | captured outputs 2026-12-19 |
+| 15 | Phase 8 commits (backend observability+scheduler · stack/infra/CI · status) — **local only, no remote**; no migration changes (head unchanged) | `git log` (§14) |
+
+**Not done in Phase 8 (by design):** no GitHub push, no Grafana (ADR-010),
+no Packet Tracer, no code-splitting of the 1 MB bundle (still deferred), no
+alert-rule create UI, ₹0 spent.
+
+## 10. Pending tasks
 
 | Task | Phase | Blocked on |
 |---|---|---|
-| Approve Phase 7 report → start Phase 8 (Docker Compose polish, Prometheus, GitHub Actions) | 7→8 gate | **User approval** |
+| Approve Phase 8 report → start Phase 9 (documentation & interview preparation) | 8→9 gate | **User approval** |
 | Install Packet Tracer 9.0.1 + build `.pkt` lab (optional artifact) | 4 optional | **Separate explicit user approval** (never implied) |
 | Alert-rule create/edit UI (API exists; page lists + toggles only) | 7 deferred | optional backlog |
 | Docker/CI/publish phases | 8–10 | sequential phase approvals |
 
-## 10. Architecture decisions (recorded)
+## 11. Architecture decisions (recorded)
 
 ADR-001 modular monolith · ADR-002 Python 3.15 + pins locked · ADR-003 in-process
 asyncio telemetry engine · ADR-004 polling for v1 · ADR-005 telemetry behind a
@@ -219,7 +248,7 @@ analytics is one read-only overview whose gaps are reported as `coverage_pct`
 with NULL availability (never silent zero) and NULL MTTR at sample_size 0;
 every section echoes its SQL formula in `basis`.**
 
-## 11. Environment status (updated 2026-12-19, Phase 7)
+## 12. Environment status (updated 2026-12-19, Phase 8)
 
 | Item | Observed value |
 |---|---|
@@ -227,15 +256,16 @@ every section echoes its SQL formula in `basis`.**
 | Key versions | PyJWT 2.15.1 · argon2-cffi 25.1.0 · FastAPI 0.168.1 · SQLAlchemy 2.1.10 · psycopg 3.3.10 · pydantic 2.14.4 · alembic 1.20.1 · pytest 9.2.0 · ruff 0.17.7 · uvicorn 0.58.0 · httpx 0.29.0 |
 | Frontend stack | React 19.3.1 · TypeScript 6.0.3 · react-router-dom 7.18 · @tanstack/react-query 5.108 · Recharts 3.11 · @xyflow/react 13.1 · **vite 7.3.8** (downgraded from 8 — SAC blocks rolldown) · @vitejs/plugin-react 5.2 · vitest 5.1 + Testing Library + jsdom · eslint 10 · **`@rollup/wasm-node` 4.71.1** saved (SAC blocks rollup native) |
 | Migrations | `d37033012fbc` (0001) → `063e8a2ce555` (0002) → `b7e4f0a91c23` (0003) → `f0e1d2c3b4a5` (0004 telemetry/scenario) → `b7c4e91a02d6` (0005 alert event fields/fingerprint) = head; single head; `alembic check` 0 drift |
-| Docker Desktop | Engine running; `netvision-postgres-1` on `127.0.0.1:5433`, volume `netvision_pgdata` |
-| Database | `netvision`: 27 devices, **71 interfaces**, 26 links, 13 VLANs, 16 subnets, 10 locations, 3 roles, 3 users, **4 simulation scenarios**, **912 telemetry samples** (520 Phase 6 + 392 Phase 7 smoke), **25 alert events + 1 disabled smoke rule** (Phase 7 live smoke), audit_logs **827 rows** (append-only trigger active); DB size **10 MB** |
-| Test database | `netvision_test` created/dropped per pytest session by conftest; migration head + full seed per run; **128 backend tests** green against it; **34 frontend tests** (vitest/jsdom, mocked fetch) green |
-| Ports | backend **8001** (`python -m app.main` — required on Windows: uvicorn's default loop breaks psycopg), frontend **5174**, Postgres **5433**, Prom **9091** reserved |
-| Git | local repo only, **no remote** (see §13 for history); identity `Mohit B <196936922+mohitashwin@users.noreply.github.com>` |
+| Docker Desktop | Compose project `netvision` running: `netvision-db-1` (healthy; renamed from `netvision-postgres-1`, volume preserved), `netvision-backend-1` (healthy, `alembic current` = head), `netvision-frontend-1`, `netvision-prometheus-1`; volumes `netvision_pgdata` + `netvision_prometheus` |
+| Database | `netvision` (in container): 27 devices, **71 interfaces**, 26 links, 13 VLANs, 16 subnets, 10 locations, 3 roles, 3 users, **4 simulation scenarios** (0 active), **912 telemetry samples** (520 Phase 6 + 392 Phase 7 smoke), **25 alert events + 1 disabled smoke rule**, audit_logs **828 rows** (append-only trigger active); DB size **10 MB** |
+| Test database | `netvision_test` created/dropped per pytest session by conftest; migration head + full seed per run; **139 backend tests** green against it; **34 frontend tests** (vitest/jsdom, mocked fetch) green |
+| Ports | Compose (all loopback): frontend **8089** (nginx SPA + API proxy), backend **8001**, db **5433**, Prometheus **9091** (9090 = OpsSphere); vite dev **5174** (`python -m app.main` still required on Windows: uvicorn's default loop breaks psycopg) |
+| CI | `.github/workflows/ci.yml` — backend (PG17 service, ruff/mypy/alembic/pytest) · frontend (typecheck/lint/test/build) · docker (`compose config` + build); **local only, never pushed** (repo has no remote); YAML validated with PyYAML |
+| Git | local repo only, **no remote** (see §14 for history); identity `Mohit B <196936922+mohitashwin@users.noreply.github.com>` |
 | Secrets | `NV_JWT_SECRET` (64 hex) + `NV_DEMO_USER_PASSWORD` (36 hex) + `NV_SUPERUSER_PASSWORD` in gitignored `.env`; `.env.example` has CHANGE_ME placeholders only |
 | OpsSphere | untouched; Packet Tracer still not installed (research only) |
 
-## 12. Known limitations (Phase 4–7)
+## 13. Known limitations (Phase 4–8)
 
 1. **Smart App Control enforced** (host-level, never disabled): PyJWT and
    argon2-cffi installed from official pure wheels; `psycopg-binary` DLL is
@@ -255,8 +285,10 @@ every section echoes its SQL formula in `basis`.**
    mutation controls, but every enforcement point is the API (403/409
    envelopes are surfaced verbatim); no offline mutation queue or optimistic
    writes exist.
-4. **`/metrics` is public in dev** (`NV_METRICS_PUBLIC=true` default);
-   production requires setting `false` + reverse-proxy auth (documented).
+4. **`/metrics` is not authenticated** (`NV_METRICS_PUBLIC=true` default,
+   including the Compose stack for Prometheus); host ports are loopback-only
+   and the metric body carries no secrets/PII, but production still requires
+   `false` + reverse-proxy auth (documented in `.env.example`).
 5. **Test artifacts in dev DB**: audit_logs 802 rows include rows created by
    test runs and smoke logins — harmless, append-only, <1% of DB size; a
    future maintenance task may purge revoked test tokens older than the
@@ -273,10 +305,12 @@ every section echoes its SQL formula in `basis`.**
    counter must be revisited.
 10. TypeScript still pinned to 6.0.3; Windows selector-loop deprecation
     unchanged (see Phase 2 limitations).
-11. **Retention/rollup and alert evaluation are on-demand only**
-    (`rollup_and_purge` and `alerts.engine.evaluate` run inside a
-    caller-owned transaction) — no background scheduler exists yet; ADR-011's
-    single-worker scheduler remains Phase 8 scope.
+11. **Rollup/retention is still on-demand only** (`rollup_and_purge` runs
+    inside a caller-owned transaction). The Phase 8 scheduler exists but is
+    **env-gated OFF by default** (`NV_SCHEDULER_ENABLED=false`) — only the
+    Compose stack sets `true`; a dev server therefore still evaluates alerts
+    only inside `POST /telemetry/generate`. ADR-011's `pg_try_advisory_lock`
+    is not implemented (single backend replica by design).
 12. **At most one scenario may be active** (partial unique index): starting
     another returns 409 `ACTIVE_SCENARIO_EXISTS` instead of silently stopping
     the previous one — explicit operator control, by design.
@@ -292,25 +326,38 @@ every section echoes its SQL formula in `basis`.**
     approved Phase 6 brief scoped to React + TS; styling is hand-written CSS
     (`src/index.css` design system). Revisit only if a later phase asks for it.
 16. **Production bundle is one 1 029 kB chunk** (gzip 315 kB) — vite's
-    >500 kB warning stands; code-splitting/`manualChunks` deferred (nginx
-    container work is Phase 8).
+    >500 kB warning stands; code-splitting/`manualChunks` remains deferred
+    (Phase 8 delivered the nginx container, not bundle surgery).
 17. **Vite dev server binds `::1` on this host** — open
     `http://localhost:5174` (not `http://127.0.0.1:5174`); the API proxy
     targets `127.0.0.1:8001` and works either way.
 18. **Device detail uses `GET /devices/{id}`** (added in Phase 7; 404 renders
     in ErrorPanel). Frontend tests mock `fetch` directly (no MSW) and assert
     DOM/roles, not React Flow's SVG geometry (jsdom has no layout engine).
-19. **Alert events only change when telemetry is generated** — the engine
-    runs inside `POST /telemetry/generate`, so an event stays OPEN until the
-    next generate observes recovery (or an operator resolves it); there is no
-    background evaluator or clock-driven recovery yet (Phase 8 scheduler).
+19. **Alert events change on generate or on a scheduler tick** — the engine
+    runs inside `POST /telemetry/generate` and, when `NV_SCHEDULER_ENABLED`
+    is on (Compose stack only, 60 s interval), from the background task; with
+    the scheduler off there is still no clock-driven recovery between
+    generates. Retries/overlaps are safe: evaluation is idempotent against
+    the partial unique open-event index.
 20. **The alerts UI lists rules and toggles `enabled` only** — creating or
     editing rule thresholds is API-only for now (deferred backlog item).
 21. **`occurrence_count` counts breaching evaluation runs**, not distinct
     samples: one generate pass adds at most +1 per target, and a generate
     whose samples all fall outside the evaluation window opens nothing.
+22. **The scheduler is a single asyncio task inside the backend container**
+    (started in the FastAPI lifespan, cancelled on shutdown) — no distributed
+    lock, no multi-replica support; running two backends against one database
+    would double-evaluate (mitigated today by the single `backend` service).
+23. **CI is a local artefact**: `.github/workflows/ci.yml` is never executed
+    by GitHub (the repo has no remote) and is only YAML-validated locally;
+    the `docker` job builds images but does not run the stack.
+24. **`alembic upgrade head` on backend startup is non-destructive only in
+    practice** — it applies forward migrations on every boot (idempotent at
+    head); a breaking migration would need manual intervention, and the
+    `netvision_pgdata` volume must never be dropped casually.
 
-## 13. Git history (local only, no remote)
+## 14. Git history (local only, no remote)
 
 | Commit | Contents |
 |---|---|
@@ -342,16 +389,20 @@ every section echoes its SQL formula in `basis`.**
 | `0d3f1f8` | Phase 7 backend: threshold alert engine with fingerprint dedup, ack/resolve 409 transitions, analytics overview, GET /devices/{id} (migration 0005) |
 | `88d05ee` | Phase 7 tests: engine dedup/escalation/recovery, transition 409s, analytics formulas and nulls, RBAC matrix, secret redaction (128 green) |
 | `175a44f` | Phase 7 frontend: /alerts and /analytics pages with viewer gating, 409 ErrorPanel, null-MTTR handling; device detail on GET /devices/{id} (34 tests) |
-| Phase 7 status | Project status update for Phase 7 completion (this commit) |
+| Phase 7 status | Project status update for Phase 7 completion |
+| `14d0138` | Phase 8 backend observability: shared Prometheus metrics (route/status_code labels, domain gauges), structured access log with request_id, secret redaction processor, env-gated scheduler with lifespan; ACKNOWLEDGED invariant documented; Phase 5/7 test leak hardening (139 green) |
+| `9826279` | Phase 8 stack: Compose db/backend/frontend/prometheus with healthchecks and alembic-on-startup, non-root backend and unprivileged nginx proxy, Prometheus scrape config, local-only CI workflow (127.0.0.1 ports: 8089/8001/5433/9091) |
+| Phase 8 status | Project status update for Phase 8 completion (this commit) |
 
-## 14. Exact next action
+## 15. Exact next action
 
-> **Awaiting your review of the Phase 7 closeout report and approval to begin
-> Phase 8** (per `ROADMAP.md`: Docker Compose polish — app container, health
-> checks, persistent volumes, env plumbing — plus Prometheus scraping of
-> `/metrics` and a GitHub Actions CI workflow running the backend/frontend
-> gates). Scope reminders carried forward: a **Packet Tracer install
-> decision** (PT 9.0.1, ~1.4 GB, NetAcad account required) is requested or
-> declined on its own — PT will not be installed until you approve it
-> separately; GitHub push stays off until you ask for it (local-only repo by
-> design); ₹0 spent throughout.
+> **Awaiting your review of the Phase 8 closeout report and approval to begin
+> Phase 9** (per `ROADMAP.md`: documentation and interview preparation — the
+> portfolio write-up, demo script and interview-facing material built on the
+> now-containerized system). Scope reminders carried forward: a **Packet
+> Tracer install decision** (PT 9.0.1, ~1.4 GB, NetAcad account required) is
+> requested or declined on its own — PT will not be installed until you
+> approve it separately; GitHub push stays off until you ask for it
+> (local-only repo by design, CI workflow included); never run
+> `docker compose down -v` / volume or system pruning (OpsSphere and
+> `netvision_pgdata` must survive); ₹0 spent throughout.
