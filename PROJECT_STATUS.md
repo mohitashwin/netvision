@@ -1,16 +1,19 @@
 # NetVision — Project Status
 
-**Last updated:** 2026-12-18 · **Author:** Mohit B (with disclosed AI assistance)
+**Last updated:** 2026-12-19 · **Author:** Mohit B (with disclosed AI assistance)
 
 ---
 
 ## 1. Current phase
 
-**Phase 5 — Telemetry simulation & monitoring — COMPLETE (code + DB + docs +
-tests + live verification), awaiting user approval to begin Phase 6
-(frontend UI).** Packet Tracer remains NOT installed; the install decision is
-a separate explicit approval gate. Alert evaluation/dedup/ack/MTTR analytics
-are deferred to Phase 7 per the approved Phase 5 scope.
+**Phase 6 — Frontend dashboard, topology & telemetry UI — COMPLETE (code +
+tests + build + live verification), awaiting user approval to begin Phase 7
+(alerting, analytics & hardening).** The React SPA now covers login/session,
+role-aware shell, dashboard KPIs/charts, React Flow topology, inventory
+tables, device/interface telemetry windows and simulation controls, all
+consuming the existing Phase 3–5 APIs with zero backend changes. Packet
+Tracer remains NOT installed; a **Synthetic Simulation** badge appears on all
+telemetry views. Alert evaluation/dedup/ack/MTTR UI stays deferred to Phase 7.
 
 ## 2. Completed tasks (Phase 1)
 
@@ -114,15 +117,37 @@ scheduler-driven retention job (function is on-demand; scheduling Phase 7),
 no Packet Tracer install, no GitHub push, no OpsSphere change, synthetic
 telemetry only — zero real device connections.
 
-## 7. Pending tasks
+## 7. Completed tasks (Phase 6, 2026-12-19)
+
+| # | Task | Evidence |
+|---|---|---|
+| 1 | Dependency install (local npm, ₹0): `react-router-dom` 7.18, `@tanstack/react-query` 5.108, `recharts` 3.11, `@xyflow/react` 13.1, `vitest` 5.1 + Testing Library + jsdom. **SAC investigation (never disabled):** the `.node` native bindings of **both rolldown (vite 8) and rollup** are blocked — "An Application Control policy has blocked this file"; rolldown's WASM fallback is broken on this host (trivial files also fail `UNRESOLVED_ENTRY`); resolution: **vite downgraded 8 → 7.3.8** (esbuild pipeline, works) + `@vitejs/plugin-react` 6 → 5.2.0 (vite 7 peer) + **`@rollup/wasm-node@4.71.1` saved as devDependency** so vitest/build run without touching host policy | captured block errors; `npm run build` EXIT=0 |
+| 2 | Typed API client `apiFetch`: success payloads typed; non-2xx parsed from `{"error":{code,message,details?,request_id?}}` → `ApiError(status, code, …)`; bearer token held in memory only; 401 dispatches `nv:unauthorized` for session clear | `src/api/client.ts`; `client.test.ts` (6) |
+| 3 | Auth & shell: `AuthProvider` boots from the HttpOnly refresh cookie (`POST /auth/refresh`), login/logout, `ProtectedRoute`/`PublicOnlyRoute` with return-to redirect, sticky header with role chip, **role-aware nav (Simulation hidden for VIEWER)**; UI gating is UX only — server 403/409 surfaced via shared `ErrorPanel` | `auth.test.tsx` (6) |
+| 4 | Dashboard `/dashboard`: KPI cards (total, online/offline/degraded, active scenario, latest sample time), prominent **Synthetic Simulation** badge, TanStack Query polling at 12 s (`refetchIntervalInBackground: false` → paused when tab hidden) + manual Refresh, four Recharts trend panels (latency, loss, CPU/memory, utilisation) with `aria-label` + visible first/last/min/max text summaries | `DashboardPage.test.tsx` (3) |
+| 5 | Topology `/topology`: React Flow canvas over `d:`/`l:` nodes/edges, deterministic per-location grid layout (no layout lib), location-subtree filter via `?location_id=`, node-click drawer (status, IP, vendor/model, interface count, latest telemetry), status shown as **glyph + word + colour** (●/■/▲), edges labelled UP/DOWN/DEGRADED with dash patterns | `TopologyPage.test.tsx` (4) |
+| 6 | Inventory `/inventory`: tabbed paginated + searchable + filterable tables for devices, interfaces, VLANs, subnets, links (server-side query params). Device detail `/devices/:id`: metadata card, `from`/`to`/`interval` window applied to `GET /telemetry/devices/{id}` (4 charts), per-interface series toggle via `GET /telemetry/interfaces/{id}`; device resolved from the list endpoint (no `GET /devices/{id}` exists — documented) | tsc/eslint/vitest + live smoke |
+| 7 | Simulation `/simulation` (operator/admin only): scenario table with start/stop, single-active UX guard (Start disabled while another scenario runs), bounded generate form (ticks 1–10, optional mode override), inline feedback for **409 `SCENARIO_ALREADY_ACTIVE` / `ACTIVE_SCENARIO_EXISTS`** and 403; viewer sees disabled controls with role hint | `auth.test.tsx` |
+| 8 | Testing & a11y: **25 frontend tests green** (envelope mapping 401/403/409/422, auth gating + role-aware UI, dashboard KPIs + badge, topology render/drawer, series transforms); focus-visible outlines, contrast-checked dark palette, non-colour-only status labels, aria roles on charts/tables/tabs/drawer | `npx vitest run` → `25 passed` |
+| 9 | Quality gates: `tsc --noEmit` both projects ✓ · `eslint .` ✓ · `vitest run` **25/25** ✓ · `npm run build` **EXIT=0** (734 modules; 1 014 kB JS gzip 312 kB — >500 kB chunk warning noted) · backend regression `pytest -q` → **111 passed** (backend untouched this phase) | run 2026-12-19, all exit 0 |
+| 10 | Live smoke (backend `:8001` + `vite` `:5174`): index 200; proxy `/healthz` 200; operator login via proxy 200 `NETWORK_OPERATOR`; scenarios `total=4`; topology `nodes=27 edges=26 locations=10`; viewer login + `POST scenarios/7/start` → **403 `INSUFFICIENT_ROLE`** envelope. Phase 6 added **0** telemetry samples (read-only + one denied write) — DB stays **520** = 324 Phase 5 baseline + 196 Phase 5 smoke | captured responses 2026-12-19 |
+| 11 | Five Phase 6 code commits + status commit; **local only, no remote**; working tree clean | `git log` (§12) |
+
+**Not done in Phase 6 (by design):** no backend/RBAC/API-contract changes
+(zero backend edits), no alert/ack/MTTR UI (Phase 7), no Docker Compose
+polish/Prometheus/GitHub Actions (Phase 8), no Tailwind (ROADMAP mentioned
+it; the approved brief scoped to React + TS — styling is hand-written CSS),
+no Packet Tracer install, no GitHub push, ₹0 spent.
+
+## 8. Pending tasks
 
 | Task | Phase | Blocked on |
 |---|---|---|
-| Approve Phase 5 report → start Phase 6 (frontend UI) | 5→6 gate | **User approval** |
+| Approve Phase 6 report → start Phase 7 (alerting, analytics & hardening) | 6→7 gate | **User approval** |
 | Install Packet Tracer 9.0.1 + build `.pkt` lab (optional artifact) | 4 optional | **Separate explicit user approval** (never implied) |
-| Frontend UI phases, Docker/CI, docs, publish | 6–10 | sequential phase approvals |
+| Docker/CI/publish phases | 8–10 | sequential phase approvals |
 
-## 8. Architecture decisions (recorded)
+## 9. Architecture decisions (recorded)
 
 ADR-001 modular monolith · ADR-002 Python 3.15 + pins locked · ADR-003 in-process
 asyncio telemetry engine · ADR-004 polling for v1 · ADR-005 telemetry behind a
@@ -148,38 +173,52 @@ order; one scenario active at a time (partial unique index) with explicit
 409 `ACTIVE_SCENARIO_EXISTS` instead of silent auto-stop; raw retention +
 hourly rollup runs on demand inside the caller's transaction (no scheduler
 until Phase 7); `source:"synthetic"` carried in API payloads, never stored.**
+**ADR-015 frontend design (Phase 6): session = HttpOnly refresh cookie +
+in-memory access token (never localStorage); TanStack Query with per-resource
+keys and polling that pauses when the tab is hidden; role-based UI gating is
+UX only — the API stays authoritative and 403/409 envelopes render in a
+shared inline ErrorPanel; topology uses a deterministic location-grid layout
+(no layout engine); status indicators are glyph + word + colour (never colour
+alone); SAC-safe toolchain = vite 7/esbuild + saved `@rollup/wasm-node`
+fallback (native rolldown/rollup `.node` files are blocked by host policy and
+were never bypassed).**
 
-## 9. Environment status (updated 2026-12-18, Phase 5)
+## 10. Environment status (updated 2026-12-19, Phase 6)
 
 | Item | Observed value |
 |---|---|
 | Python / venv | 3.15.2 in `.venv`; **51 locked packages**; `pip check` clean |
 | Key versions | PyJWT 2.15.1 · argon2-cffi 25.1.0 · FastAPI 0.168.1 · SQLAlchemy 2.1.10 · psycopg 3.3.10 · pydantic 2.14.4 · alembic 1.20.1 · pytest 9.2.0 · ruff 0.17.7 · uvicorn 0.58.0 · httpx 0.29.0 |
+| Frontend stack | React 19.3.1 · TypeScript 6.0.3 · react-router-dom 7.18 · @tanstack/react-query 5.108 · Recharts 3.11 · @xyflow/react 13.1 · **vite 7.3.8** (downgraded from 8 — SAC blocks rolldown) · @vitejs/plugin-react 5.2 · vitest 5.1 + Testing Library + jsdom · eslint 10 · **`@rollup/wasm-node` 4.71.1** saved (SAC blocks rollup native) |
 | Migrations | `d37033012fbc` (0001) → `063e8a2ce555` (0002) → `b7e4f0a91c23` (0003) → `f0e1d2c3b4a5` (0004 telemetry/scenario alignment) = head; single head; `alembic check` 0 drift |
 | Docker Desktop | Engine running; `netvision-postgres-1` on `127.0.0.1:5433`, volume `netvision_pgdata` |
-| Database | `netvision`: 27 devices, **71 interfaces**, 26 links, 13 VLANs, 16 subnets, 10 locations, 3 roles, 3 users, **4 simulation scenarios**, **520 telemetry samples** (324 baseline + 196 live-smoke); audit_logs 816 rows (append-only trigger active); DB size **10 070 kB** |
-| Test database | `netvision_test` created/dropped per pytest session by conftest; migration head + full seed per run; **111 tests** green against it |
+| Database | `netvision`: 27 devices, **71 interfaces**, 26 links, 13 VLANs, 16 subnets, 10 locations, 3 roles, 3 users, **4 simulation scenarios**, **520 telemetry samples** (324 Phase 5 baseline + 196 Phase 5 smoke; **Phase 6 added 0** — read-only UI smoke); audit_logs 816 rows (append-only trigger active); DB size **10 070 kB** |
+| Test database | `netvision_test` created/dropped per pytest session by conftest; migration head + full seed per run; **111 backend tests** green against it; **25 frontend tests** (vitest/jsdom, mocked fetch) green |
 | Ports | backend **8001** (`python -m app.main` — required on Windows: uvicorn's default loop breaks psycopg), frontend **5174**, Postgres **5433**, Prom **9091** reserved |
 | Git | local repo only, **no remote** (see §11 for history); identity `Mohit B <196936922+mohitashwin@users.noreply.github.com>` |
 | Secrets | `NV_JWT_SECRET` (64 hex) + `NV_DEMO_USER_PASSWORD` (36 hex) + `NV_SUPERUSER_PASSWORD` in gitignored `.env`; `.env.example` has CHANGE_ME placeholders only |
 | OpsSphere | untouched; Packet Tracer still not installed (research only) |
 
-## 10. Known limitations (Phase 4 & 5)
+## 11. Known limitations (Phase 4–6)
 
 1. **Smart App Control enforced** (host-level, never disabled): PyJWT and
    argon2-cffi installed from official pure wheels; `psycopg-binary` DLL is
    SAC-blocked so psycopg runs pure-Python impl + host libpq via
    `NV_PG_LIB_DIR` (bare `import psycopg` fails until `app.core.config` is
    imported — by design).
-2. **Frontend `npm run build` currently blocked by Smart App Control**: SAC
-   now rejects `@rolldown/binding-win32-x64-msvc/rolldown-binding…​.node`
-   ("Application Control policy has blocked this file"). The binding file is
-   unchanged since 2026-12-17 (Phase 2/3 builds succeeded); the frontend has
-   **zero changes in Phase 4** and `eslint` still passes. Resolution needs a
-   host-administration decision (reputation/allowlisting) — never worked around
-   by disabling SAC.
-3. **Frontend auth/inventory UI absent** — Phase 4 is backend-only; the SPA
-   still has no login/inventory screens (Phase 6+).
+2. **Native JS bundler bindings are SAC-blocked — worked around with official
+   WASM/alternative toolchains, never by disabling SAC**: Phase 4 recorded
+   rolldown's `.node` block; Phase 6 confirmed the same block for rollup's
+   `.node` ("An Application Control policy has blocked this file") and that
+   rolldown's WASM fallback cannot resolve files on this host. Fixes: **vite
+   downgraded 8 → 7.3.8** (esbuild pipeline works) and **`@rollup/wasm-node`
+   saved as a devDependency** (rollup auto-falls-back to it). A fresh
+   `npm ci`/`npm install` on this host therefore needs no extra steps, but
+   removing those two packages would re-break `vitest`/`build`.
+3. **Frontend is read/write-UX only**: viewer-role gating hides or disables
+   mutation controls, but every enforcement point is the API (403/409
+   envelopes are surfaced verbatim); no offline mutation queue or optimistic
+   writes exist.
 4. **`/metrics` is public in dev** (`NV_METRICS_PUBLIC=true` default);
    production requires setting `false` + reverse-proxy auth (documented).
 5. **Test artifacts in dev DB**: audit_logs 802 rows include rows created by
@@ -212,8 +251,22 @@ until Phase 7); `source:"synthetic"` carried in API payloads, never stored.**
     interval, so repeated generates inside the same interval deduplicate to
     0 new rows (`ON CONFLICT DO NOTHING`) — by design for retry safety;
     `rows_written` reports what was actually inserted.
+15. **No Tailwind in the frontend** — `ROADMAP.md` mentioned it, but the
+    approved Phase 6 brief scoped to React + TS; styling is hand-written CSS
+    (`src/index.css` design system). Revisit only if a later phase asks for it.
+16. **Production bundle is one 1 014 kB chunk** (gzip 312 kB) — vite's
+    >500 kB warning stands; code-splitting/`manualChunks` deferred (nginx
+    container work is Phase 8).
+17. **Vite dev server binds `::1` on this host** — open
+    `http://localhost:5174` (not `http://127.0.0.1:5174`); the API proxy
+    targets `127.0.0.1:8001` and works either way.
+18. **Device detail resolves the device from `GET /devices` (page ≤100)**
+    because no `GET /devices/{id}` exists; fine for the 27-device seed, but a
+    single-device endpoint should be added before inventories grow past a
+    page. Frontend tests mock `fetch` directly (no MSW) and assert DOM/roles,
+    not React Flow's SVG geometry (jsdom has no layout engine).
 
-## 11. Git history (local only, no remote)
+## 12. Git history (local only, no remote)
 
 | Commit | Contents |
 |---|---|
@@ -235,12 +288,20 @@ until Phase 7); `source:"synthetic"` carried in API payloads, never stored.**
 | `de08c2c` | Phase 5 telemetry: deterministic 4-mode generator, scenario lifecycle APIs, read APIs, retention/rollup, audit |
 | `2fa3acc` | Phase 5 seed: four default scenarios and 324-row deterministic telemetry baseline |
 | `6b82c6b` | Phase 5 tests: generator determinism/bounds, scenario RBAC and audit, windowing, retention rollup (111 green) |
+| `26b8238` | Project status update for Phase 5 completion |
+| `3b592e0` | Phase 6 tooling: UI/test dependencies, Vitest setup, vite 7 config with esbuild path (SAC blocks rolldown) |
+| `f8d7847` | Phase 6 foundation: typed API client with error envelope, in-memory session auth, shared UI components |
+| `04c3f59` | Phase 6 app: dashboard KPIs/charts, React Flow topology, inventory tables, device telemetry, simulation controls |
+| `3d57f3f` | Phase 6 test helpers: jsdom setup with ResizeObserver stubs, API fixtures, fetch mock |
+| `f5535e8` | Phase 6 tooling: save `@rollup/wasm-node` fallback so vitest runs on SAC-blocked hosts |
 
-## 12. Exact next action
+## 13. Exact next action
 
-> **Awaiting your review of the Phase 5 closeout report and approval to begin
-> Phase 6** (frontend UI per `ROADMAP.md`). Scope reminders carried forward:
-> alert evaluation/dedup/ack/MTTR analytics remain Phase 7; a **Packet
-> Tracer install decision** (PT 9.0.1, ~1.4 GB, NetAcad account required) is
-> requested or declined on its own — PT will not be installed until you
-> approve it separately.
+> **Awaiting your review of the Phase 6 closeout report and approval to begin
+> Phase 7** (alerting, analytics & hardening per `ROADMAP.md`: alert rule CRUD
+> + evaluation engine with dedup/persistence/recovery, ack/resolve flows, FR-N7
+> analytics endpoints, security hardening pass). Scope reminders carried
+> forward: Docker Compose polish / Prometheus / GitHub Actions remain Phase 8;
+> a **Packet Tracer install decision** (PT 9.0.1, ~1.4 GB, NetAcad account
+> required) is requested or declined on its own — PT will not be installed
+> until you approve it separately.
