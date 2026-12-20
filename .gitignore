@@ -29,6 +29,9 @@ dist/
 *.db
 *.sqlite3
 pgdata/
+*.dump
+*.sql
+.pgpass
 
 # --- Logs & temp ---
 *.log
