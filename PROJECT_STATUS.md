@@ -22,17 +22,16 @@ GitHub name `mohitashwin/netvision` **available** (404; profile exists), `git re
 The **final correction pass** (2026-12-20, same day) then: fixed stale implementation
 claims (REQUIREMENTS bcrypt → argon2id ×2; ROADMAP Phase 6 deliverables now state
 Tailwind was dropped; `auth/models.py` comment bcrypt → argon2id); **redacted personal
-local paths** from the 2 docs that contained them (working tree now path-free;
-history still carries them from `abb6058`/`d1584bd` — rewrite requires separate
-approval); hardened `.gitignore` (+`*.dump`, `*.sql`, `.pgpass`; `.env.example` still
+local paths** from the 2 docs that contained them (working tree path-free);
+hardened `.gitignore` (+`*.dump`, `*.sql`, `.pgpass`; `.env.example` still
 tracked); investigated the one `test_engine_dedup_escalation_recovery` flake — **not
 reproduced in 11 subsequent green full-suite runs** (including heavy parallel load)
 + 25 isolated + 5 module-context runs, all candidate mechanisms eliminated
 (boundary crossing empirically benign; scheduler never runs under ASGITransport;
 recovery window cannot starve in normal mode), assertions untouched; created a
 **verified full-history backup bundle outside the repository** (fresh-clone check:
-matching HEAD and commit count, `git fsck` clean) as the precondition for any
-future history sanitization (plan prepared, **not executed**). Final verification
+matching HEAD and commit count, `git fsck` clean) as the precondition for
+history sanitization. Final verification
 re-ran every gate: ruff ✓ · format ✓ · `mypy app` ✓ · alembic `b7c4e91a02d6 (head)`
 + `alembic check` no drift · pytest **139 passed** (72.3 s) · frontend **41/41** +
 typecheck + lint + build ✓ · `docker compose config` ✓ · endpoints 200 ×5 ·
@@ -456,8 +455,8 @@ every section echoes its SQL formula in `basis`.**
 >    tree scanned for demo password, JWTs, 40+ hex, `Bearer …`, PEM headers,
 >    AWS/GitHub/Slack tokens, literal password assignments — **0 credential
 >    findings**; `.env` never tracked; personal local-path mentions found in
->    2 docs **redacted in the working tree** (correction pass); history still
->    carries them (`abb6058`, `d1584bd`) — rewrite requires separate approval.
+>    2 docs **redacted in the working tree** (correction pass) and **removed
+>    from all reachable history** (sanitization rewrite, same day).
 > 2. **Final clean diff — DONE:** `git status` clean; caches/`dist`/
 >    `node_modules`/`.env` all gitignored.
 > 3. **Manual screenshots — OPEN:** capture the 9 files in the README
@@ -467,11 +466,12 @@ every section echoes its SQL formula in `basis`.**
 > 5. **Final green bar — DONE:** 139 backend / 41 frontend / typecheck /
 >    lint / `docker compose config` all pass (2026-12-20, re-verified after
 >    the correction pass).
-> 6. **History sanitization + backup — PREPARED, NOT EXECUTED:** complete
->    `git bundle --all` backup outside the repository (fresh-clone verified:
->    HEAD + commit-count match, `git fsck` clean); the rewrite plan is
->    documented in the correction report — both await separate approval.
->    The working tree is already path-free either way.
+> 6. **History sanitization + backup — DONE (2026-12-20):** `git bundle --all`
+>    backup outside the repository (fresh-clone verified: HEAD + commit-count
+>    match, `git fsck` clean); rewrite executed via `git filter-branch` — 0
+>    personal-path matches across all commits, `git fsck` clean, working tree
+>    clean, backend 139 / frontend 41 re-verified post-rewrite. Backup retained
+>    at `nv-backup/netvision-pre-sanitization-20261220.bundle`.
 >
 > Deferred documentation (unchanged): `docs/API.md`,
 > `docs/PROJECT_WALKTHROUGH.md`, `docs/RESUME_POINTS.md` — recorded in §10,

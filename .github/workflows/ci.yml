@@ -1,6 +1,4 @@
-# NetVision CI — LOCAL ONLY. This repository has no remote; the workflow is
-# never pushed. It exists so the pipeline is reviewable and its YAML can be
-# validated offline (docker compose config, PyYAML, act, etc.).
+# NetVision CI — backend + frontend gates on every push and pull request.
 name: ci
 
 on:

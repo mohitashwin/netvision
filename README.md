@@ -8,7 +8,7 @@
 **A portfolio-grade NOC platform:** React SPA → FastAPI modular monolith →
 PostgreSQL 17, with Prometheus scraping and a four-container Docker Compose
 stack. Built Phases 1–9 (requirements → auth → inventory → telemetry → UI →
-alerting/analytics → observability → docs), ₹0 cost, local-only git history.
+alerting/analytics → observability → docs), ₹0 cost.
 
 ---
 
@@ -195,7 +195,7 @@ set, run the stack and capture (real runs only):
 | `docs/ADRS.md` | Architecture decision records (ADR-001…017) |
 | `docs/INTERVIEW_PREP.md` | Demo script, Q&A, v2 talking points |
 | `ARCHITECTURE.md` · `PROJECT_STATUS.md` | System design · phase log |
-| `.github/workflows/ci.yml` | CI pipeline (local-only; repo has no remote) |
+| `.github/workflows/ci.yml` | CI pipeline (backend + frontend on push/PR) |
 
 ---
 
