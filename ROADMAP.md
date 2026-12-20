@@ -13,7 +13,8 @@ phase begins. Phases are sequential; no skipping.
 - **Deliverables:** `REQUIREMENTS.md`, `ARCHITECTURE.md`, `DATABASE_DESIGN.md`,
   `NETWORK_DESIGN.md`, `ROADMAP.md`, `PROJECT_STATUS.md`.
 - **Dependencies:** existing dev machine (OpsSphere-era tools), read access to docs/registry.
-- **Acceptance criteria:** workspace verified at `repository root (local path redacted)`; all six
+- **Acceptance criteria:** workspace verified at the repository root (local path
+  redacted); all six
   docs exist; versions in docs are either locally audited or externally sourced with date;
   no application code written; no OpsSphere change; no GitHub publish.
 - **Testing:** not applicable (documentation only) — explicitly out of scope this phase.
@@ -95,7 +96,8 @@ phase begins. Phases are sequential; no skipping.
 
 - **Objectives:** React SPA: login, dashboard KPIs, charts, topology canvas, inventory
   tables, telemetry views, RBAC-aware UI, polling setup.
-- **Deliverables:** Vite+TS+Tailwind app, TanStack Query client with typed API bindings,
+- **Deliverables:** Vite+TS app with a hand-written CSS design system (no CSS
+  framework — Tailwind was dropped in Phase 6), TanStack Query client with typed API bindings,
   React Flow topology with status colors, Recharts trend panels, responsive layout,
   vitest suite for utils/key components, `.env` proxy config.
 - **Dependencies:** Phases 3–5 (APIs exist).

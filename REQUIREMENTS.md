@@ -58,8 +58,9 @@ NetVision uses its own Docker Compose project name (`netvision`), volumes, crede
 | `NETWORK_OPERATOR` | Day-to-day NOC work: inventory edits, alert ack/resolve, scenario control, dashboards. |
 | `VIEWER` | Read-only dashboards, topology, inventory, alerts, analytics. |
 
-Authentication: JWT-based login (access token + refresh token). Passwords hashed with a
-memory-hard algorithm (bcrypt via `pwdlib`/`passlib`-equivalent — final choice in Phase 3).
+Authentication: JWT-based login (access token + refresh token). Passwords hashed with
+**argon2id** (`argon2-cffi`) — the Phase 3 final choice over bcrypt (memory-hard, zero
+extra native dependencies; see `docs/ADRS.md` ADR-012).
 
 ## 5. Functional requirements
 
@@ -202,7 +203,7 @@ from the JWT. Frontend uses the same matrix only to hide/disable controls.
 
 | # | Category | Requirement | Measurable acceptance criterion |
 |---|---|---|---|
-| NFR-1 | Security | No plaintext secrets in code, logs or DB | `grep`-style CI check for secret patterns passes; passwords hashed (bcrypt); JWT signed with ≥256-bit secret from env; CORS restricted to configured origins; all write routes authenticated; RBAC tests green |
+| NFR-1 | Security | No plaintext secrets in code, logs or DB | `grep`-style CI check for secret patterns passes; passwords hashed (argon2id); JWT signed with ≥256-bit secret from env; CORS restricted to configured origins; all write routes authenticated; RBAC tests green |
 | NFR-2 | Reliability | App recovers from restart without data loss | Compose restart of backend/postgres keeps all committed data; `/readyz` flips false→true correctly; no unhandled task crashes in 1-hour soak run |
 | NFR-3 | Performance | Dashboard and list endpoints feel instant | p95 API latency < 300 ms for list endpoints with ≤ 50 k telemetry rows in window; dashboard interactive < 2 s; topology with 50 nodes renders < 1 s |
 | NFR-4 | Maintainability | Clear module boundaries, typed code | Backend passes `ruff` + `mypy --strict` (chosen modules); frontend passes `tsc --noEmit` + eslint; no circular imports between modules; every ADR recorded |

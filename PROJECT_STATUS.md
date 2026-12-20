@@ -28,7 +28,7 @@ GitHub name `mohitashwin/netvision` **available** (404; profile exists), `git re
 
 | # | Task | Evidence |
 |---|---|---|
-| 1 | Workspace verified: `repository root (local path redacted)` exists and is empty | `Get-Location` + directory listing 2026-12-17 |
+| 1 | Workspace verified: repository root (local path redacted) exists and is empty | `Get-Location` + directory listing 2026-12-17 |
 | 2 | Read-only environment audit (OS, Python, Node, Docker, Git, PG, WSL, ports, disk, Packet Tracer) | §10 below |
 | 3 | OpsSphere presence confirmed read-only; **no modification performed** | dir listing only; port 8088 not listening |
 | 4 | Version compatibility research for Python 3.15 + FastAPI/Pydantic/SQLAlchemy, and frontend stack | sources dated 2026-12-17, ARCHITECTURE §12 |
