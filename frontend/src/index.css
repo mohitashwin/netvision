@@ -356,6 +356,54 @@ code {
   font-size: 0.8rem;
 }
 
+a.nv-kpi {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.nv-kpi:hover {
+  border-color: var(--nv-accent);
+}
+
+a.nv-kpi--link .nv-kpi__value {
+  color: var(--nv-accent);
+}
+
+/* --- live poll indicator --------------------------------------------------- */
+
+.nv-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--nv-muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nv-live__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nv-ok);
+  animation: nv-live-pulse 2s ease-in-out infinite;
+}
+
+@keyframes nv-live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-live__dot {
+    animation: none;
+  }
+}
+
 .nv-device-picker {
   display: flex;
   align-items: center;
@@ -389,7 +437,7 @@ input::placeholder {
 
 .nv-charts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 

@@ -4,7 +4,13 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { DashboardPage } from './DashboardPage'
 import { mockFetch } from '../test/mockFetch'
-import { fixtureDevices, fixtureScenarios, makeSample, pageOf } from '../test/fixtures'
+import {
+  fixtureDevices,
+  fixtureScenarios,
+  makeAlertEvent,
+  makeSample,
+  pageOf,
+} from '../test/fixtures'
 
 function renderDashboard() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -39,6 +45,19 @@ function dashboardFetch() {
         },
       }
     }
+    if (url.includes('/alerts/events')) {
+      return {
+        body: pageOf(
+          [
+            makeAlertEvent({ id: 1, severity: 'WARNING' }),
+            makeAlertEvent({ id: 2, severity: 'WARNING' }),
+            makeAlertEvent({ id: 3, severity: 'CRITICAL' }),
+          ],
+          { total: 3 },
+        ),
+      }
+    }
+    if (url.includes('/alerts/rules')) return { body: pageOf([]) }
     return undefined
   })
 }
@@ -69,15 +88,32 @@ describe('DashboardPage', () => {
     expect(within(latestCard).getByText(/2026-12-18 01:50:00Z/)).toBeInTheDocument()
   })
 
-  it('shows the Synthetic Simulation badge prominently', async () => {
+  it('keeps the Synthetic Simulation badge out of the page heading', async () => {
     dashboardFetch()
     renderDashboard()
-    const badges = await screen.findAllByText(/Synthetic Simulation/)
-    expect(badges.length).toBeGreaterThanOrEqual(1)
-    expect(badges[0]).toHaveAttribute(
-      'title',
-      expect.stringContaining('no real devices are contacted'),
-    )
+    expect(
+      await screen.findByRole('heading', { name: 'Monitoring dashboard' }),
+    ).toBeInTheDocument()
+    // The single badge lives in the global navbar (Layout), not on the page.
+    expect(screen.queryAllByText(/Synthetic Simulation/)).toHaveLength(0)
+  })
+
+  it('links the Open alerts KPI to /alerts with severity counts', async () => {
+    dashboardFetch()
+    renderDashboard()
+    expect(await screen.findByText('2 warning · 1 critical')).toBeInTheDocument()
+    const card = screen.getByText('Open alerts').closest('a.nv-kpi') as HTMLElement
+    expect(card).toHaveAttribute('href', '/alerts')
+    expect(within(card).getByText('3')).toBeInTheDocument()
+  })
+
+  it('offers a time-window selector for the trend series', async () => {
+    dashboardFetch()
+    renderDashboard()
+    const select = await screen.findByLabelText('Window')
+    for (const name of ['All', '1h', '6h', '24h']) {
+      expect(within(select).getByRole('option', { name })).toBeInTheDocument()
+    }
   })
 
   it('loads trend series and renders chart text alternatives', async () => {
