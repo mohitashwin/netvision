@@ -6,22 +6,23 @@
 
 ## 1. Current phase
 
-**Phase 9 — Documentation & interview preparation — COMPLETE (showcase README,
-operational runbook, canonical ADR register, interview pack, architecture
-alignment, all numbers re-verified against the live repo/DB), awaiting user
-approval to begin Phase 10 (GitHub publishing & storage cleanup).** Delivered:
-root `README.md` (synthetic-telemetry banner, mermaid architecture, verified
-stack versions, Compose + local quickstarts, RBAC matrix, manual screenshot
-checklist, security/production-gap notes); `docs/RUNBOOK.md` (start/stop,
-healthchecks, Prometheus target check, safe backup/restore, `down -v` warnings,
-troubleshooting incl. ProactorEventLoop/SAC/409/403, scheduler + ACKNOWLEDGED
-invariants); `docs/ADRS.md` (canonical ADR-001…017 with context/consequences);
-`docs/INTERVIEW_PREP.md` (3-minute demo script, 12 technical Q&As, v2
-talking points); `ARCHITECTURE.md` corrected to the shipped system (argon2id,
-actual frontend tree, 12 s polling, single Compose file, shipped metric names,
-verified 2026-12-20 versions). Dashboard polish (2×2 grid, Open-alerts KPI,
-epoch-sorted date-prefixed axis labels, threshold reference lines, window
-selector, live indicator) was checkpointed as `c6753dd` before Phase 9 docs.
+**Phase 10 — Pre-publish audit (read-only) — COMPLETE; awaiting the user's
+explicit `GO PUSH` decision for the publishing step.** The audit (2026-12-20)
+re-verified everything from live sources: full reachable Git-history + working-tree
+secret scans **clean** (manual pattern suite; no scanner installed — 0 credential-class
+findings, `.env` never tracked; only informational `C:\Users\...` path mentions in
+2 docs), `.gitignore` coverage checked, all 11 docs verified (5/5 relative links
+resolve, no stale ports/versions/test counts in current-facing docs), backend
+**139/139** (one load-induced flake on first run, passed on isolated + clean
+re-runs), frontend **41/41** + typecheck + lint green, migration head
+`b7c4e91a02d6`, DB counts re-queried (27/71/26/13/16/912/25/837 + 357 refresh
+tokens), all 4 NetVision containers healthy on loopback 8089/8001/5433/9091,
+endpoints 200 through nginx and direct, `docker compose config` valid, storage
+measured (C: 252 GB free; NetVision dir 335 MB; ~567 MB safely reclaimable later),
+GitHub name `mohitashwin/netvision` **available** (404; profile exists), `git remote -v`
+**empty**. Phase 9 (documentation) was completed and approved earlier this session:
+`README.md`, `docs/RUNBOOK.md`, `docs/ADRS.md`, `docs/INTERVIEW_PREP.md`,
+`ARCHITECTURE.md` alignment, commits `c6753dd`…`4b50680`.
 
 ## 2. Completed tasks (Phase 1)
 
@@ -216,7 +217,7 @@ brief — deferred pending your call); no GitHub push; no Packet Tracer; ₹0 sp
 
 | Task | Phase | Blocked on |
 |---|---|---|
-| Approve Phase 9 report → start Phase 10 (GitHub publishing & storage cleanup) | 9→10 gate | **User approval** |
+| **`GO PUSH` decision** after reviewing the Phase 10 pre-publish audit report → publishing step (create repo, remote, push, `v1.0.0` tag) | 10 gate | **User's explicit `GO PUSH`** |
 | Install Packet Tracer 9.0.1 + build `.pkt` lab (optional artifact) | 4 optional | **Separate explicit user approval** (never implied) |
 | Alert-rule create/edit UI (API exists; page lists + toggles only) | 7 deferred | optional backlog |
 | GitHub publishing & storage cleanup | 10 | sequential phase approval |
@@ -423,26 +424,33 @@ every section echoes its SQL formula in `basis`.**
 
 ## 16. Exact next action
 
-> **Awaiting your review of the Phase 9 closeout report and approval to begin
-> Phase 10** (per `ROADMAP.md`: GitHub publishing & storage cleanup —
-> decision on public/private remote, push of the clean local history, CI
-> badge, `v1.0.0` tag, storage report).
+> **Phase 10 read-only pre-publish audit is COMPLETE (2026-12-20). Awaiting
+> your explicit `GO PUSH`** to perform the publishing step (create
+> `mohitashwin/netvision` public repo, add remote, push `main`, tag
+> `v1.0.0`). Nothing has been pushed; `git remote -v` is empty; no tags exist.
 >
-> **Phase 10 pre-publish checklist** (run before any push):
-> 1. **Secret scan** across the whole history and working tree — `.env` must
->    stay untracked; `*.md`/code contain placeholders only (Phase 9 scan of
->    all `.md` files: clean).
-> 2. **Final clean diff** — `git status` shows only intended files; no
->    stray caches (`.ruff_cache`, `dist/`, `node_modules` are gitignored).
-> 3. **Manual screenshots** — capture the 9 files in the README checklist
->    from real runs into `docs/screenshots/` (never invented).
-> 4. **Optional approved GitHub push** — requires your explicit go-ahead;
->    add remote only then, push once, verify `git log` on the remote.
-> 5. Re-run gates (139 backend / 41 frontend) + `docker compose config` as
->    the final green bar.
+> **Pre-publish checklist status:**
+> 1. **Secret scan — DONE (2026-12-20):** full reachable history + working
+>    tree scanned for demo password, JWTs, 40+ hex, `Bearer …`, PEM headers,
+>    AWS/GitHub/Slack tokens, literal password assignments — **0 credential
+>    findings**; `.env` never tracked; only informational `C:\Users\...`
+>    path mentions in 2 docs (rewrite requires separate approval).
+> 2. **Final clean diff — DONE:** `git status` clean; caches/`dist`/
+>    `node_modules`/`.env` all gitignored.
+> 3. **Manual screenshots — OPEN:** capture the 9 files in the README
+>    checklist into `docs/screenshots/` from real runs (never invented).
+> 4. **Publishing — BLOCKED on `GO PUSH`:** exact commands prepared in the
+>    Phase 10 report; prohibited until you say `GO PUSH`.
+> 5. **Final green bar — DONE:** 139 backend / 41 frontend / typecheck /
+>    lint / `docker compose config` all pass (2026-12-20).
+>
+> Deferred documentation (unchanged): `docs/API.md`,
+> `docs/PROJECT_WALKTHROUGH.md`, `docs/RESUME_POINTS.md` — recorded in §10,
+> not created during this audit.
 >
 > Scope reminders carried forward: a **Packet Tracer install decision**
 > (PT 9.0.1, ~1.4 GB, NetAcad account required) is requested or declined on
 > its own — PT will not be installed until you approve it separately; never
 > run `docker compose down -v` / volume or system pruning (OpsSphere and
-> `netvision_pgdata` must survive); ₹0 spent throughout.
+> `netvision_pgdata` must survive); no storage cleanup without separate
+> approval (see audit report for the ~567 MB list); ₹0 spent throughout.
