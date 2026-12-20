@@ -6,23 +6,40 @@
 
 ## 1. Current phase
 
-**Phase 10 — Pre-publish audit (read-only) — COMPLETE; awaiting the user's
-explicit `GO PUSH` decision for the publishing step.** The audit (2026-12-20)
+**Phase 10 — Pre-publish audit + final correction pass — COMPLETE; awaiting the
+user's explicit `GO PUSH` decision for the publishing step.** The audit (2026-12-20)
 re-verified everything from live sources: full reachable Git-history + working-tree
 secret scans **clean** (manual pattern suite; no scanner installed — 0 credential-class
-findings, `.env` never tracked; only informational `C:\Users\...` path mentions in
-2 docs), `.gitignore` coverage checked, all 11 docs verified (5/5 relative links
-resolve, no stale ports/versions/test counts in current-facing docs), backend
-**139/139** (one load-induced flake on first run, passed on isolated + clean
-re-runs), frontend **41/41** + typecheck + lint green, migration head
-`b7c4e91a02d6`, DB counts re-queried (27/71/26/13/16/912/25/837 + 357 refresh
-tokens), all 4 NetVision containers healthy on loopback 8089/8001/5433/9091,
+findings, `.env` never tracked), `.gitignore` coverage checked, all 11 docs verified
+(5/5 relative links resolve), backend **139/139**, frontend **41/41** + typecheck +
+lint green, migration head `b7c4e91a02d6`, DB counts re-queried (27/71/26/13/16/912/25/837
++ 357 refresh tokens), all 4 NetVision containers healthy on loopback 8089/8001/5433/9091,
 endpoints 200 through nginx and direct, `docker compose config` valid, storage
 measured (C: 252 GB free; NetVision dir 335 MB; ~567 MB safely reclaimable later),
 GitHub name `mohitashwin/netvision` **available** (404; profile exists), `git remote -v`
-**empty**. Phase 9 (documentation) was completed and approved earlier this session:
-`README.md`, `docs/RUNBOOK.md`, `docs/ADRS.md`, `docs/INTERVIEW_PREP.md`,
-`ARCHITECTURE.md` alignment, commits `c6753dd`…`4b50680`.
+**empty**, no tags.
+
+The **final correction pass** (2026-12-20, same day) then: fixed stale implementation
+claims (REQUIREMENTS bcrypt → argon2id ×2; ROADMAP Phase 6 deliverables now state
+Tailwind was dropped; `auth/models.py` comment bcrypt → argon2id); **redacted personal
+local paths** from the 2 docs that contained them (working tree now path-free;
+history still carries them from `abb6058`/`d1584bd` — rewrite requires separate
+approval); hardened `.gitignore` (+`*.dump`, `*.sql`, `.pgpass`; `.env.example` still
+tracked); investigated the one `test_engine_dedup_escalation_recovery` flake — **not
+reproduced in 11 subsequent green full-suite runs** (including heavy parallel load)
++ 25 isolated + 5 module-context runs, all candidate mechanisms eliminated
+(boundary crossing empirically benign; scheduler never runs under ASGITransport;
+recovery window cannot starve in normal mode), assertions untouched; created a
+**verified full-history backup bundle outside the repository** (fresh-clone check:
+matching HEAD and commit count, `git fsck` clean) as the precondition for any
+future history sanitization (plan prepared, **not executed**). Final verification
+re-ran every gate: ruff ✓ · format ✓ · `mypy app` ✓ · alembic `b7c4e91a02d6 (head)`
++ `alembic check` no drift · pytest **139 passed** (72.3 s) · frontend **41/41** +
+typecheck + lint + build ✓ · `docker compose config` ✓ · endpoints 200 ×5 ·
+OpsSphere untouched (4 containers + `opssphere_pgdata` on 8088/9090) · working
+tree clean · no remote · no tags. Phase 9 (documentation) was completed and
+approved earlier this session: `README.md`, `docs/RUNBOOK.md`, `docs/ADRS.md`,
+`docs/INTERVIEW_PREP.md`, `ARCHITECTURE.md` alignment, commits `c6753dd`…`4b50680`.
 
 ## 2. Completed tasks (Phase 1)
 
@@ -420,7 +437,12 @@ every section echoes its SQL formula in `basis`.**
 | `3ce31c1` | docs: showcase README — synthetic banner, mermaid architecture, verified versions, Compose + dev quickstarts, RBAC matrix, screenshot checklist, security notes |
 | `23a2e70` | docs: RUNBOOK (healthchecks/backup/troubleshooting/invariants) + canonical ADR register ADR-001…017 + INTERVIEW_PREP (demo script, 12 Q&As, v2 roadmap) |
 | `fc7591a` | docs: align ARCHITECTURE with shipped system (argon2id, actual frontend tree, 12 s polling, single Compose file, shipped metric names, ADR-001…017 summary, verified 2026-12-20 versions) |
-| Phase 9 status | Project status update for Phase 9 completion (this commit) |
+| Phase 9 status | Project status update for Phase 9 completion |
+| `4b50680` | docs: correct permission count to 12 in Phase 9 README evidence row |
+| `917741f` | Project status update for Phase 10 pre-publish audit: clean history/tree scans, verified counts, storage and GitHub readiness |
+| `287eab0` | docs: correct stale implementation claims — argon2id not bcrypt (REQUIREMENTS, auth models comment), Tailwind dropped from ROADMAP Phase 6 deliverables, redact personal local paths |
+| `752efe0` | chore: gitignore database dump artifacts (`*.dump`, `*.sql`) and `.pgpass` |
+| Phase 10 correction status | Project status update for the final correction pass (this commit) |
 
 ## 16. Exact next action
 
@@ -433,8 +455,9 @@ every section echoes its SQL formula in `basis`.**
 > 1. **Secret scan — DONE (2026-12-20):** full reachable history + working
 >    tree scanned for demo password, JWTs, 40+ hex, `Bearer …`, PEM headers,
 >    AWS/GitHub/Slack tokens, literal password assignments — **0 credential
->    findings**; `.env` never tracked; only informational `C:\Users\...`
->    path mentions in 2 docs (rewrite requires separate approval).
+>    findings**; `.env` never tracked; personal local-path mentions found in
+>    2 docs **redacted in the working tree** (correction pass); history still
+>    carries them (`abb6058`, `d1584bd`) — rewrite requires separate approval.
 > 2. **Final clean diff — DONE:** `git status` clean; caches/`dist`/
 >    `node_modules`/`.env` all gitignored.
 > 3. **Manual screenshots — OPEN:** capture the 9 files in the README
@@ -442,7 +465,13 @@ every section echoes its SQL formula in `basis`.**
 > 4. **Publishing — BLOCKED on `GO PUSH`:** exact commands prepared in the
 >    Phase 10 report; prohibited until you say `GO PUSH`.
 > 5. **Final green bar — DONE:** 139 backend / 41 frontend / typecheck /
->    lint / `docker compose config` all pass (2026-12-20).
+>    lint / `docker compose config` all pass (2026-12-20, re-verified after
+>    the correction pass).
+> 6. **History sanitization + backup — PREPARED, NOT EXECUTED:** complete
+>    `git bundle --all` backup outside the repository (fresh-clone verified:
+>    HEAD + commit-count match, `git fsck` clean); the rewrite plan is
+>    documented in the correction report — both await separate approval.
+>    The working tree is already path-free either way.
 >
 > Deferred documentation (unchanged): `docs/API.md`,
 > `docs/PROJECT_WALKTHROUGH.md`, `docs/RESUME_POINTS.md` — recorded in §10,
